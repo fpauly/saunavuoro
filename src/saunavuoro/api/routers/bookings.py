@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, status
 
-from saunavuoro.api.dependencies import Uow
+from saunavuoro.api.dependencies import CurrentClock, Uow
 from saunavuoro.api.schemas.bookings import (
     ApartmentBookingsOut,
     BookingIn,
@@ -27,12 +27,13 @@ router = APIRouter(prefix="/bookings", tags=["bookings"])
 )
 def check_availability(
     sauna_id: UUID,
+    uow: Uow,
+    clock: CurrentClock,
     booking_date: date = Query(description="Date to check availability"),
-    uow: Uow = None,
 ) -> list[str]:
     """Return all free turn start times for a sauna on a given day."""
 
-    available_slots = CheckAvailability(uow).execute(
+    available_slots = CheckAvailability(uow, clock).execute(
         sauna_id,
         booking_date,
     )
@@ -49,10 +50,11 @@ def check_availability(
 def create_booking(
     body: BookingIn,
     uow: Uow,
+    clock: CurrentClock,
 ) -> BookingOut:
     """Create a one-off booking."""
 
-    booking = CreateBooking(uow).execute(
+    booking = CreateBooking(uow, clock).execute(
         body.sauna_id,
         body.apartment_id,
         body.starts_at,
@@ -71,10 +73,11 @@ def create_booking(
 def cancel_booking(
     booking_id: UUID,
     uow: Uow,
+    clock: CurrentClock,
 ) -> None:
     """Cancel an existing booking."""
 
-    CancelBooking(uow).execute(booking_id)
+    CancelBooking(uow, clock).execute(booking_id)
 
 
 @router.get(
@@ -85,20 +88,17 @@ def cancel_booking(
 def list_apartment_bookings(
     apartment_id: UUID,
     uow: Uow,
+    clock: CurrentClock,
 ) -> ApartmentBookingsOut:
     """Return weekly turn and upcoming bookings of an apartment."""
 
     bookings, weekly_turn_id = ListApartmentBookings(
         uow,
-    ).execute(
-        apartment_id,
-    )
+        clock,
+    ).execute(apartment_id)
 
     return ApartmentBookingsOut(
         apartment_id=apartment_id,
         weekly_turn_id=weekly_turn_id,
-        bookings=[
-            BookingOut.from_entity(booking)
-            for booking in bookings
-        ],
+        bookings=[BookingOut.from_entity(booking) for booking in bookings],
     )
