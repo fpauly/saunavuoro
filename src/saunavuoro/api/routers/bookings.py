@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Query, status
@@ -29,7 +30,7 @@ def check_availability(
     sauna_id: UUID,
     uow: Uow,
     clock: CurrentClock,
-    booking_date: date = Query(description="Date to check availability"),
+    booking_date: Annotated[date, Query(description="Date to check availability")],
 ) -> list[str]:
     """Return all free turn start times for a sauna on a given day."""
 

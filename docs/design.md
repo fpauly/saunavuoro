@@ -35,21 +35,21 @@ Source code dependencies point **inward only**:
 
 `Apartment` is implemented through every layer and is the model for all other features.
 
-| Layer          | File                                                    | What it does                                             |
-| -------------- | ------------------------------------------------------- | -------------------------------------------------------- |
-| domain         | `domain/apartment.py`, `domain/errors.py`               | Entity and its rule (number not empty, max 20 chars)     |
-| application    | `application/ports.py`                                  | `ApartmentRepository` interface, `UnitOfWork`            |
-| application    | `application/use_cases/apartments.py`                   | Create, Get, List, Update, Delete (one class per use case) |
-| infrastructure | `infrastructure/persistence/models.py`                  | `ApartmentModel` and the ORM models of all other tables  |
-| infrastructure | `infrastructure/persistence/apartment_repository.py`    | SQLAlchemy repository, converts model ↔ entity           |
-| infrastructure | `infrastructure/persistence/in_memory.py`               | In-memory repository for tests                           |
-| infrastructure | `infrastructure/persistence/unit_of_work.py`            | Transaction: commit or roll back                         |
-| api            | `api/schemas/apartments.py`                             | Request/response models, entity → response               |
-| api            | `api/routers/apartments.py`                             | `/api/v1/apartments` endpoints, calls use cases only     |
-| api            | `api/errors.py`                                         | Errors → HTTP status (404, 409, 422)                     |
-| api            | `api/schemas/errors.py`                                 | Error response models + `error_responses()` for OpenAPI  |
-| migrations     | `migrations/versions/0001_create_apartments.py`         | Creates the table                                        |
-| migrations     | `migrations/versions/0002_create_remaining_tables.py`   | Creates residents, saunas, weekly_turns, bookings        |
+| Layer          | File                                                  | What it does                                               |
+| -------------- | ----------------------------------------------------- | ---------------------------------------------------------- |
+| domain         | `domain/apartment.py`, `domain/errors.py`             | Entity and its rule (number not empty, max 20 chars)       |
+| application    | `application/ports.py`                                | `ApartmentRepository` interface, `UnitOfWork`              |
+| application    | `application/use_cases/apartments.py`                 | Create, Get, List, Update, Delete (one class per use case) |
+| infrastructure | `infrastructure/persistence/models.py`                | `ApartmentModel` and the ORM models of all other tables    |
+| infrastructure | `infrastructure/persistence/apartment_repository.py`  | SQLAlchemy repository, converts model ↔ entity             |
+| infrastructure | `infrastructure/persistence/in_memory.py`             | In-memory repository for tests                             |
+| infrastructure | `infrastructure/persistence/unit_of_work.py`          | Transaction: commit or roll back                           |
+| api            | `api/schemas/apartments.py`                           | Request/response models, entity → response                 |
+| api            | `api/routers/apartments.py`                           | `/api/v1/apartments` endpoints, calls use cases only       |
+| api            | `api/errors.py`                                       | Errors → HTTP status (404, 409, 422)                       |
+| api            | `api/schemas/errors.py`                               | Error response models + `error_responses()` for OpenAPI    |
+| migrations     | `migrations/versions/0001_create_apartments.py`       | Creates the table                                          |
+| migrations     | `migrations/versions/0002_create_remaining_tables.py` | Creates residents, saunas, weekly_turns, bookings          |
 
 ### Request flow: `POST /api/v1/apartments`
 
@@ -62,22 +62,22 @@ Source code dependencies point **inward only**:
 
 Everything below exists for all features, so each feature only adds its own files:
 
-| What                         | Where                                                                 |
-| ---------------------------- | --------------------------------------------------------------------- |
-| Entities (fields only)       | `domain/resident.py`, `domain/weekly_turn.py`, `domain/booking.py`    |
-| Sauna + time grid            | `domain/sauna.py`: `turn_start_times()`, `is_turn_start()`, `turn_end()` |
-| Repository ports, `Clock`    | `application/ports.py`                                                |
-| SQL repositories             | `infrastructure/persistence/*_repository.py`, all in `unit_of_work.py` |
-| In-memory repositories       | `infrastructure/persistence/in_memory.py`                             |
-| Clock                        | `infrastructure/clock.py`: `SystemClock` (Europe/Helsinki), `FixedClock` for tests |
-| Empty routers                | `api/routers/{residents,saunas,weekly_turns,bookings}.py`, included in `api/app.py` |
+| What                      | Where                                                                               |
+| ------------------------- | ----------------------------------------------------------------------------------- |
+| Entities (fields only)    | `domain/resident.py`, `domain/weekly_turn.py`, `domain/booking.py`                  |
+| Sauna + time grid         | `domain/sauna.py`: `turn_start_times()`, `is_turn_start()`, `turn_end()`            |
+| Repository ports, `Clock` | `application/ports.py`                                                              |
+| SQL repositories          | `infrastructure/persistence/*_repository.py`, all in `unit_of_work.py`              |
+| In-memory repositories    | `infrastructure/persistence/in_memory.py`                                           |
+| Clock                     | `infrastructure/clock.py`: `SystemClock` (Europe/Helsinki), `FixedClock` for tests  |
+| Empty routers             | `api/routers/{residents,saunas,weekly_turns,bookings}.py`, included in `api/app.py` |
 
 Errors:
 
-| Raise                                   | Layer       | HTTP |
-| --------------------------------------- | ----------- | ---- |
-| `RuleViolationError("...")`             | domain      | 422  |
-| `NotFoundError(resource, id)`           | application | 404  |
+| Raise                                        | Layer       | HTTP |
+| -------------------------------------------- | ----------- | ---- |
+| `RuleViolationError("...")`                  | domain      | 422  |
+| `NotFoundError(resource, id)`                | application | 404  |
 | `ConflictError("...")`, `AlreadyExistsError` | application | 409  |
 
 A database constraint error on `commit()` (for example two bookings of the same turn, or deleting
@@ -104,3 +104,53 @@ Example: `Sauna`.
 ## API documentation (OpenAPI)
 
 FastAPI generates an OpenAPI 3.1 specification from the code (code-first). It is served at `/openapi.json` and shown by Swagger UI (`/docs`) and ReDoc (`/redoc`). A copy is kept in `docs/openapi.json`; a test fails if the copy is out of date.
+
+## Business rules and validation
+
+Business rules are enforced in the Domain and Application layers, independently of the REST API and database implementation.
+
+### Implemented business rules
+
+- Bookings must have valid, timezone-aware start and end times.
+- Bookings must follow the sauna's opening hours and configured turn duration.
+- An apartment can have at most one weekly fixed turn.
+- Extra bookings are limited by the configured weekly booking limit.
+- Bookings cannot be made in the past.
+- Bookings cannot exceed the configured maximum advance booking period.
+- Cancellations must respect the configured cancellation deadline.
+- Overlapping one-off bookings are rejected.
+- Conflicts between weekly fixed turns and one-off bookings are rejected when creating bookings or assigning and changing weekly turns.
+- Invalid operations return descriptive error messages.
+
+### Time handling
+
+Booking times are compared and stored in UTC. Sauna opening hours, recurring weekly turns and calendar week boundaries are evaluated in the Europe/Helsinki time zone.
+
+The Clock interface is used by booking use cases and injected through the API. Weekly turn use cases also support an injected clock, with a system-time fallback for backwards compatibility.
+
+### Default booking policy
+
+| Rule                           | Default    |
+| ------------------------------ | ---------- |
+| Turn duration                  | 60 minutes |
+| Extra bookings per week        | 1          |
+| Maximum advance booking period | 14 days    |
+| Cancellation deadline          | 2 hours    |
+
+Calendar weeks run from Monday to Sunday. The advance booking period is calculated as an elapsed duration. Cancellation is permitted exactly at the cancellation deadline.
+
+The current implementation counts an apartment's extra bookings across all saunas and applies the limit configured for the sauna being booked.
+
+### Concurrency and limitations
+
+Database uniqueness constraints prevent duplicate booking slots and duplicate weekly turns. Database integrity errors are converted into application-level conflict errors.
+
+Application-level validation prevents overlapping bookings and violations of booking limits during normal sequential operations. However, concurrent transactions may still bypass some application-level checks.
+
+Full concurrency protection would require additional transaction isolation or locking mechanisms. This remains a potential future improvement.
+
+### Testing
+
+Business rules are covered by domain unit tests, application unit tests, in-memory repository tests and API integration tests. FixedClock is used to make time-dependent tests deterministic.
+
+Concurrent PostgreSQL transactions have not been independently tested.

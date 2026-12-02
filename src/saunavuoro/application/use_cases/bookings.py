@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -6,7 +6,6 @@ from saunavuoro.application.errors import ConflictError, NotFoundError
 from saunavuoro.application.ports import Clock, UnitOfWork
 from saunavuoro.domain.booking import Booking
 from saunavuoro.domain.errors import RuleViolationError
-
 
 HELSINKI = ZoneInfo("Europe/Helsinki")
 
@@ -53,15 +52,15 @@ class CheckAvailability:
                     tzinfo=HELSINKI,
                 )
 
-                ends_at = starts_at.astimezone(timezone.utc) + timedelta(
+                ends_at = starts_at.astimezone(UTC) + timedelta(
                     minutes=sauna.turn_length_minutes
                 )
 
-                if starts_at.astimezone(timezone.utc) <= now.astimezone(timezone.utc):
+                if starts_at.astimezone(UTC) <= now.astimezone(UTC):
                     continue
 
-                if starts_at.astimezone(timezone.utc) > (
-                    now.astimezone(timezone.utc) + timedelta(days=sauna.max_days_ahead)
+                if starts_at.astimezone(UTC) > (
+                    now.astimezone(UTC) + timedelta(days=sauna.max_days_ahead)
                 ):
                     continue
 
@@ -74,8 +73,8 @@ class CheckAvailability:
                     continue
 
                 booking_conflict = any(
-                    starts_at.astimezone(timezone.utc) < booking.ends_at.astimezone(timezone.utc)
-                    and booking.starts_at.astimezone(timezone.utc) < ends_at
+                    starts_at.astimezone(UTC) < booking.ends_at.astimezone(UTC)
+                    and booking.starts_at.astimezone(UTC) < ends_at
                     for booking in bookings
                 )
 
@@ -223,7 +222,7 @@ class ListApartmentBookings:
             bookings = uow.bookings.list_by_apartment(
                 apartment_id,
                 self._clock.now(),
-                datetime.max.replace(tzinfo=timezone.utc),
+                datetime.max.replace(tzinfo=UTC),
             )
 
             weekly_turn_id = None

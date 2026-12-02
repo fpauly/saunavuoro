@@ -1,13 +1,12 @@
 """Weekly turn use cases. One class per use case, each with an execute() method."""
 
-from datetime import datetime, time, timedelta, timezone
+from datetime import UTC, datetime, time, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from saunavuoro.application.errors import AlreadyExistsError, ConflictError, NotFoundError
 from saunavuoro.application.ports import Clock, UnitOfWork
 from saunavuoro.domain.weekly_turn import WEEKDAY_NAMES, WeeklyTurn
-
 
 HELSINKI = ZoneInfo("Europe/Helsinki")
 
@@ -53,7 +52,7 @@ def _check_turn_is_allowed(
     bookings = uow.bookings.list_by_sauna(
         turn.sauna_id,
         now,
-        datetime.max.replace(tzinfo=timezone.utc),
+        datetime.max.replace(tzinfo=UTC),
     )
 
     for booking in bookings:
@@ -66,12 +65,12 @@ def _check_turn_is_allowed(
             local_start.date(),
             turn.start_time,
             tzinfo=HELSINKI,
-        ).astimezone(timezone.utc)
+        ).astimezone(UTC)
 
         turn_end = turn_start + timedelta(minutes=sauna.turn_length_minutes)
 
-        booking_start = booking.starts_at.astimezone(timezone.utc)
-        booking_end = booking.ends_at.astimezone(timezone.utc)
+        booking_start = booking.starts_at.astimezone(UTC)
+        booking_end = booking.ends_at.astimezone(UTC)
 
         if booking_start < turn_end and turn_start < booking_end:
             raise ConflictError("This weekly turn overlaps with an existing one-off booking.")

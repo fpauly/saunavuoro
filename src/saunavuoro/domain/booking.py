@@ -1,11 +1,10 @@
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from saunavuoro.domain.errors import RuleViolationError
 from saunavuoro.domain.sauna import Sauna
-
 
 HELSINKI = ZoneInfo("Europe/Helsinki")
 
@@ -25,7 +24,7 @@ class Booking:
         if self.ends_at.utcoffset() is None:
             raise RuleViolationError("Booking end time must include timezone information.")
 
-        if self.ends_at.astimezone(timezone.utc) <= self.starts_at.astimezone(timezone.utc):
+        if self.ends_at.astimezone(UTC) <= self.starts_at.astimezone(UTC):
             raise RuleViolationError("Booking must end after it starts.")
 
     def check_fits(self, sauna: Sauna) -> None:
@@ -37,8 +36,8 @@ class Booking:
 
         expected_duration = timedelta(minutes=sauna.turn_length_minutes)
 
-        actual_duration = self.ends_at.astimezone(timezone.utc) - self.starts_at.astimezone(
-            timezone.utc
+        actual_duration = self.ends_at.astimezone(UTC) - self.starts_at.astimezone(
+            UTC
         )
 
         if actual_duration != expected_duration:
@@ -51,8 +50,8 @@ class Booking:
 
     def check_booking_window(self, sauna: Sauna, now: datetime) -> None:
         """Check that the booking is within the allowed time window."""
-        start = self.starts_at.astimezone(timezone.utc)
-        current = now.astimezone(timezone.utc)
+        start = self.starts_at.astimezone(UTC)
+        current = now.astimezone(UTC)
 
         if start <= current:
             raise RuleViolationError("Bookings cannot be made in the past.")
@@ -66,8 +65,8 @@ class Booking:
 
     def check_cancellation(self, sauna: Sauna, now: datetime) -> None:
         """Check whether the booking can still be cancelled."""
-        start = self.starts_at.astimezone(timezone.utc)
-        current = now.astimezone(timezone.utc)
+        start = self.starts_at.astimezone(UTC)
+        current = now.astimezone(UTC)
 
         deadline = start - timedelta(hours=sauna.cancellation_deadline_hours)
 
@@ -83,6 +82,6 @@ class Booking:
         if self.sauna_id != other.sauna_id:
             return False
 
-        return self.starts_at.astimezone(timezone.utc) < other.ends_at.astimezone(
-            timezone.utc
-        ) and other.starts_at.astimezone(timezone.utc) < self.ends_at.astimezone(timezone.utc)
+        return self.starts_at.astimezone(UTC) < other.ends_at.astimezone(
+            UTC
+        ) and other.starts_at.astimezone(UTC) < self.ends_at.astimezone(UTC)

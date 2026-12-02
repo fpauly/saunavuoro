@@ -20,7 +20,6 @@ from saunavuoro.domain.weekly_turn import WeeklyTurn
 from saunavuoro.infrastructure.clock import FixedClock
 from saunavuoro.infrastructure.persistence.in_memory import InMemoryUnitOfWork
 
-
 HELSINKI = ZoneInfo("Europe/Helsinki")
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=HELSINKI)
 START = NOW.replace(hour=18)

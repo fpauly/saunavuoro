@@ -1,6 +1,6 @@
 """In-memory implementations of the ports. Used in tests instead of a database."""
 
-from datetime import datetime, time
+from datetime import UTC, datetime, time
 from types import TracebackType
 from typing import Self
 from uuid import UUID
@@ -23,7 +23,10 @@ class InMemoryApartmentRepository:
         return self.items.get(apartment_id)
 
     def get_by_number(self, number: str) -> Apartment | None:
-        return next((a for a in self.items.values() if a.number == number), None)
+        return next(
+            (a for a in self.items.values() if a.number == number),
+            None,
+        )
 
     def list_all(self) -> list[Apartment]:
         return sorted(self.items.values(), key=lambda a: a.number)
@@ -90,7 +93,10 @@ class InMemoryWeeklyTurnRepository:
         return self.items.get(turn_id)
 
     def get_by_apartment(self, apartment_id: UUID) -> WeeklyTurn | None:
-        return next((t for t in self.items.values() if t.apartment_id == apartment_id), None)
+        return next(
+            (t for t in self.items.values() if t.apartment_id == apartment_id),
+            None,
+        )
 
     def get_by_slot(self, sauna_id: UUID, weekday: int, start_time: time) -> WeeklyTurn | None:
         return next(
@@ -107,7 +113,10 @@ class InMemoryWeeklyTurnRepository:
         return sorted(found, key=lambda t: (t.weekday, t.start_time))
 
     def list_all(self) -> list[WeeklyTurn]:
-        return sorted(self.items.values(), key=lambda t: (t.weekday, t.start_time))
+        return sorted(
+            self.items.values(),
+            key=lambda t: (t.weekday, t.start_time),
+        )
 
     def update(self, turn: WeeklyTurn) -> None:
         self.items[turn.id] = turn
@@ -131,26 +140,40 @@ class InMemoryBookingRepository:
             (
                 b
                 for b in self.items.values()
-                if b.sauna_id == sauna_id and b.starts_at == starts_at
+                if b.sauna_id == sauna_id
+                and b.starts_at.astimezone(UTC) == starts_at.astimezone(UTC)
             ),
             None,
         )
 
     def list_by_sauna(self, sauna_id: UUID, start: datetime, end: datetime) -> list[Booking]:
+        """Return bookings overlapping the requested time range."""
+        start_utc = start.astimezone(UTC)
+        end_utc = end.astimezone(UTC)
+
         found = [
-            b for b in self.items.values() if b.sauna_id == sauna_id and start <= b.starts_at < end
+            b
+            for b in self.items.values()
+            if b.sauna_id == sauna_id
+            and b.starts_at.astimezone(UTC) < end_utc
+            and b.ends_at.astimezone(UTC) > start_utc
         ]
-        return sorted(found, key=lambda b: b.starts_at)
+
+        return sorted(found, key=lambda b: b.starts_at.astimezone(UTC))
 
     def list_by_apartment(
         self, apartment_id: UUID, start: datetime, end: datetime
     ) -> list[Booking]:
+        start_utc = start.astimezone(UTC)
+        end_utc = end.astimezone(UTC)
+
         found = [
             b
             for b in self.items.values()
-            if b.apartment_id == apartment_id and start <= b.starts_at < end
+            if b.apartment_id == apartment_id and start_utc <= b.starts_at.astimezone(UTC) < end_utc
         ]
-        return sorted(found, key=lambda b: b.starts_at)
+
+        return sorted(found, key=lambda b: b.starts_at.astimezone(UTC))
 
     def delete(self, booking_id: UUID) -> None:
         self.items.pop(booking_id, None)

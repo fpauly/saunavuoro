@@ -1,4 +1,4 @@
-from datetime import datetime, time, timedelta, timezone
+from datetime import UTC, datetime, time, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -8,10 +8,9 @@ from saunavuoro.domain.booking import Booking
 from saunavuoro.domain.errors import RuleViolationError
 from saunavuoro.domain.sauna import Sauna
 
-
 HELSINKI = ZoneInfo("Europe/Helsinki")
 
-START = datetime(2026, 12, 1, 16, 0, tzinfo=timezone.utc)
+START = datetime(2026, 12, 1, 16, 0, tzinfo=UTC)
 END = START + timedelta(hours=1)
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=HELSINKI)
