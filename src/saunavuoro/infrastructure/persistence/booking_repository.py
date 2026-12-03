@@ -48,18 +48,20 @@ class SqlAlchemyBookingRepository:
     def get_by_slot(self, sauna_id: UUID, starts_at: datetime) -> Booking | None:
         row = self._session.scalar(
             select(BookingModel).where(
-                BookingModel.sauna_id == sauna_id, BookingModel.starts_at == _db(starts_at)
+                BookingModel.sauna_id == sauna_id,
+                BookingModel.starts_at == _db(starts_at),
             )
         )
         return _to_entity(row) if row else None
 
     def list_by_sauna(self, sauna_id: UUID, start: datetime, end: datetime) -> list[Booking]:
+        """Return bookings overlapping the requested time range."""
         rows = self._session.scalars(
             select(BookingModel)
             .where(
                 BookingModel.sauna_id == sauna_id,
-                BookingModel.starts_at >= _db(start),
                 BookingModel.starts_at < _db(end),
+                BookingModel.ends_at > _db(start),
             )
             .order_by(BookingModel.starts_at)
         )

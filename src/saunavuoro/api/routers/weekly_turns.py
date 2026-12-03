@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, status
 
-from saunavuoro.api.dependencies import Uow
+from saunavuoro.api.dependencies import CurrentClock, Uow
 from saunavuoro.api.schemas.errors import error_responses
 from saunavuoro.api.schemas.weekly_turns import WeeklyTurnIn, WeeklyTurnOut
 from saunavuoro.application.use_cases.weekly_turns import (
@@ -27,27 +27,39 @@ router = APIRouter(prefix="/weekly-turns", tags=["weekly-turns"])
     summary="Assign a weekly turn",
     responses=error_responses(404, 409, 422),
 )
-def assign_weekly_turn(body: WeeklyTurnIn, uow: Uow) -> WeeklyTurnOut:
+def assign_weekly_turn(
+    body: WeeklyTurnIn,
+    uow: Uow,
+    clock: CurrentClock,
+) -> WeeklyTurnOut:
     """Give an apartment a fixed turn in a sauna every week.
 
     An apartment can have only one weekly turn, and a turn can belong to only one apartment.
     The start time must be one of the sauna's turn start times.
     """
-    turn = AssignWeeklyTurn(uow).execute(
-        body.sauna_id, body.apartment_id, body.weekday, body.start_time
+    turn = AssignWeeklyTurn(uow, clock).execute(
+        body.sauna_id,
+        body.apartment_id,
+        body.weekday,
+        body.start_time,
     )
     return WeeklyTurnOut.from_entity(turn)
 
 
 @router.get("", summary="List weekly turns", responses=error_responses(422))
 def list_weekly_turns(
-    uow: Uow, sauna_id: UUID | None = None, apartment_id: UUID | None = None
+    uow: Uow,
+    sauna_id: UUID | None = None,
+    apartment_id: UUID | None = None,
 ) -> list[WeeklyTurnOut]:
     """Return weekly turns sorted by weekday and start time.
 
     Use `sauna_id` to see all turns of one sauna, or `apartment_id` to see an apartment's turn.
     """
-    turns = ListWeeklyTurns(uow).execute(sauna_id=sauna_id, apartment_id=apartment_id)
+    turns = ListWeeklyTurns(uow).execute(
+        sauna_id=sauna_id,
+        apartment_id=apartment_id,
+    )
     return [WeeklyTurnOut.from_entity(t) for t in turns]
 
 
@@ -66,10 +78,19 @@ def get_weekly_turn(turn_id: UUID, uow: Uow) -> WeeklyTurnOut:
     summary="Change a weekly turn",
     responses=error_responses(404, 409, 422),
 )
-def change_weekly_turn(turn_id: UUID, body: WeeklyTurnIn, uow: Uow) -> WeeklyTurnOut:
+def change_weekly_turn(
+    turn_id: UUID,
+    body: WeeklyTurnIn,
+    uow: Uow,
+    clock: CurrentClock,
+) -> WeeklyTurnOut:
     """Move a weekly turn to another day, time or sauna, or give it to another apartment."""
-    turn = ChangeWeeklyTurn(uow).execute(
-        turn_id, body.sauna_id, body.apartment_id, body.weekday, body.start_time
+    turn = ChangeWeeklyTurn(uow, clock).execute(
+        turn_id,
+        body.sauna_id,
+        body.apartment_id,
+        body.weekday,
+        body.start_time,
     )
     return WeeklyTurnOut.from_entity(turn)
 
