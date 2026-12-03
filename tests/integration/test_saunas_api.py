@@ -92,3 +92,24 @@ def test_administrator_can_set_and_update_booking_rules() -> None:
 def test_invalid_booking_rules_return_422(field: str, value: int) -> None:
     response = make_client().post(URL, json=SAUNA | {field: value})
     assert response.status_code == 422
+
+
+def test_schedule_lists_every_turn_of_the_day() -> None:
+    client = make_client()
+    sauna_id = client.post(URL, json=SAUNA).json()["id"]
+
+    response = client.get(f"{URL}/{sauna_id}/schedule", params={"start_date": "2026-12-01"})
+
+    assert response.status_code == 200
+    assert [t["status"] for t in response.json()] == ["free"] * 5
+
+
+def test_schedule_longer_than_a_week_returns_422() -> None:
+    client = make_client()
+    sauna_id = client.post(URL, json=SAUNA).json()["id"]
+
+    response = client.get(
+        f"{URL}/{sauna_id}/schedule", params={"start_date": "2026-12-01", "days": 8}
+    )
+
+    assert response.status_code == 422

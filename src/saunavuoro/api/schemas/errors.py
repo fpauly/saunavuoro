@@ -24,6 +24,7 @@ class ValidationErrorResponse(BaseModel):
 
 
 _RESPONSES: dict[int, dict[str, Any]] = {
+    403: {"model": ErrorResponse, "description": "The apartment may not change this resource."},
     404: {"model": ErrorResponse, "description": "The resource was not found."},
     409: {"model": ErrorResponse, "description": "Conflicts with existing data."},
     422: {

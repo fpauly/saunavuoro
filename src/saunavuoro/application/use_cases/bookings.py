@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
 
-from saunavuoro.application.errors import NotFoundError
+from saunavuoro.application.errors import NotAllowedError, NotFoundError
 from saunavuoro.application.ports import Clock, UnitOfWork
 from saunavuoro.domain.booking import Booking
 from saunavuoro.domain.booking_rules import BookingContext, BookingRule
@@ -143,15 +143,15 @@ class CancelBooking:
         self._uow = uow
         self._clock = clock
 
-    def execute(
-        self,
-        booking_id: UUID,
-    ) -> None:
+    def execute(self, booking_id: UUID, apartment_id: UUID) -> None:
         with self._uow as uow:
             booking = uow.bookings.get(booking_id)
 
             if booking is None:
                 raise NotFoundError("Booking", booking_id)
+
+            if booking.apartment_id != apartment_id:
+                raise NotAllowedError("Only the apartment that made the booking can cancel it.")
 
             sauna = uow.saunas.get(booking.sauna_id)
 

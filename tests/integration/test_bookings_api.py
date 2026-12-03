@@ -247,7 +247,7 @@ def test_valid_cancellation_returns_204() -> None:
     assert created.status_code == 201
     booking_id = created.json()["id"]
 
-    response = client.delete(f"{URL}/{booking_id}")
+    response = client.delete(f"{URL}/{booking_id}", params={"apartment_id": apartment_id})
 
     assert response.status_code == 204
 
@@ -265,7 +265,7 @@ def test_late_cancellation_returns_422() -> None:
     assert created.status_code == 201
     booking_id = created.json()["id"]
 
-    response = client.delete(f"{URL}/{booking_id}")
+    response = client.delete(f"{URL}/{booking_id}", params={"apartment_id": apartment_id})
 
     assert response.status_code == 422
     assert "cancelled at least" in response.json()["detail"]
@@ -284,11 +284,8 @@ def test_booked_slot_is_not_available() -> None:
     assert created.status_code == 201
 
     response = client.get(
-        f"{URL}/availability",
-        params={
-            "sauna_id": sauna_id,
-            "booking_date": START.date().isoformat(),
-        },
+        f"/api/v1/saunas/{sauna_id}/availability",
+        params={"booking_date": START.date().isoformat()},
     )
 
     assert response.status_code == 200
@@ -308,8 +305,22 @@ def test_list_apartment_bookings() -> None:
 
     assert created.status_code == 201
 
-    response = client.get(f"{URL}/apartment/{apartment_id}")
+    response = client.get(f"/api/v1/apartments/{apartment_id}/bookings")
 
     assert response.status_code == 200
     assert len(response.json()["bookings"]) == 1
     assert response.json()["bookings"][0]["id"] == created.json()["id"]
+
+
+def test_cancelling_another_apartments_booking_returns_403() -> None:
+    client = make_client()
+    sauna_id = create_sauna(client)
+    owner_id = create_apartment(client, "A1")
+    other_id = create_apartment(client, "A2")
+
+    created = client.post(URL, json=booking_body(sauna_id, owner_id))
+    assert created.status_code == 201
+
+    response = client.delete(f"{URL}/{created.json()['id']}", params={"apartment_id": other_id})
+
+    assert response.status_code == 403

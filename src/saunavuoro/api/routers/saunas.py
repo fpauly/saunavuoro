@@ -3,17 +3,20 @@
 The docstring of each endpoint is shown as its description in Swagger UI.
 """
 
+from datetime import date
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 
 from saunavuoro.api.dependencies import CurrentClock, Uow
 from saunavuoro.api.schemas.errors import error_responses
-from saunavuoro.api.schemas.saunas import SaunaIn, SaunaOut
+from saunavuoro.api.schemas.saunas import SaunaIn, SaunaOut, ScheduledTurnOut
 from saunavuoro.application.use_cases.saunas import (
     CreateSauna,
     DeleteSauna,
     GetSauna,
+    GetSaunaSchedule,
     ListSaunas,
     UpdateSauna,
 )
@@ -55,6 +58,27 @@ def list_saunas(uow: Uow) -> list[SaunaOut]:
 def get_sauna(sauna_id: UUID, uow: Uow) -> SaunaOut:
     """Return one sauna by id."""
     return SaunaOut.from_entity(GetSauna(uow).execute(sauna_id))
+
+
+@router.get(
+    "/{sauna_id}/schedule",
+    summary="Get the schedule of a sauna",
+    responses=error_responses(404, 422),
+)
+def get_sauna_schedule(
+    sauna_id: UUID,
+    uow: Uow,
+    start_date: Annotated[date, Query(description="First day of the schedule.")],
+    days: Annotated[
+        int, Query(ge=1, le=7, description="Number of days: 1 for a day, 7 for a week.")
+    ] = 1,
+) -> list[ScheduledTurnOut]:
+    """Return every turn of the sauna from `start_date` for `days` days.
+
+    Each turn is `free`, `weekly` or `booked`, with the apartment that has it.
+    """
+    turns = GetSaunaSchedule(uow).execute(sauna_id, start_date, days)
+    return [ScheduledTurnOut.from_entity(t) for t in turns]
 
 
 @router.put(

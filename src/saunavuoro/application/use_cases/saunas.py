@@ -1,6 +1,6 @@
 """Sauna use cases. One class per use case, each with an execute() method."""
 
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
 
 from saunavuoro.application.errors import ConflictError, NotFoundError
@@ -8,6 +8,7 @@ from saunavuoro.application.ports import Clock, UnitOfWork
 from saunavuoro.domain.booking import Booking
 from saunavuoro.domain.local_time import HELSINKI
 from saunavuoro.domain.sauna import Sauna
+from saunavuoro.domain.schedule import ScheduledTurn, build_schedule
 
 
 def _fits(sauna: Sauna, booking: Booking) -> bool:
@@ -139,3 +140,27 @@ class DeleteSauna:
                 raise NotFoundError("Sauna", sauna_id)
             uow.saunas.delete(sauna_id)
             uow.commit()
+
+
+class GetSaunaSchedule:
+    """All turns of a sauna for one or more days: free, weekly turn or booked."""
+
+    def __init__(self, uow: UnitOfWork) -> None:
+        self._uow = uow
+
+    def execute(self, sauna_id: UUID, first_day: date, days: int) -> list[ScheduledTurn]:
+        with self._uow as uow:
+            sauna = uow.saunas.get(sauna_id)
+            if sauna is None:
+                raise NotFoundError("Sauna", sauna_id)
+
+            start = datetime.combine(first_day, time.min, tzinfo=HELSINKI)
+            end = datetime.combine(first_day + timedelta(days=days), time.min, tzinfo=HELSINKI)
+
+            return build_schedule(
+                sauna,
+                first_day,
+                days,
+                uow.weekly_turns.list_by_sauna(sauna_id),
+                uow.bookings.list_by_sauna(sauna_id, start, end),
+            )

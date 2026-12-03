@@ -18,11 +18,11 @@ from saunavuoro.application.use_cases.bookings import (
     ListApartmentBookings,
 )
 
-router = APIRouter(prefix="/bookings", tags=["bookings"])
+router = APIRouter(tags=["bookings"])
 
 
 @router.get(
-    "/availability",
+    "/saunas/{sauna_id}/availability",
     summary="Check sauna availability",
     responses=error_responses(404, 422),
 )
@@ -43,7 +43,7 @@ def check_availability(
 
 
 @router.post(
-    "",
+    "/bookings",
     status_code=status.HTTP_201_CREATED,
     summary="Create a booking",
     responses=error_responses(404, 409, 422),
@@ -67,23 +67,24 @@ def create_booking(
 
 
 @router.delete(
-    "/{booking_id}",
+    "/bookings/{booking_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Cancel a booking",
-    responses=error_responses(404, 422),
+    responses=error_responses(403, 404, 422),
 )
 def cancel_booking(
     booking_id: UUID,
     uow: Uow,
     clock: CurrentClock,
+    apartment_id: Annotated[UUID, Query(description="Apartment cancelling the booking.")],
 ) -> None:
-    """Cancel an existing booking."""
+    """Cancel a booking of the apartment. Another apartment's booking returns 403."""
 
-    CancelBooking(uow, clock).execute(booking_id)
+    CancelBooking(uow, clock).execute(booking_id, apartment_id)
 
 
 @router.get(
-    "/apartment/{apartment_id}",
+    "/apartments/{apartment_id}/bookings",
     summary="List apartment bookings",
     responses=error_responses(404, 422),
 )
