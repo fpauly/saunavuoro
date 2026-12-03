@@ -70,6 +70,7 @@ Everything below exists for all features, so each feature only adds its own file
 | SQL repositories          | `infrastructure/persistence/*_repository.py`, all in `unit_of_work.py`              |
 | In-memory repositories    | `infrastructure/persistence/in_memory.py`                                           |
 | Clock                     | `infrastructure/clock.py`: `SystemClock` (Europe/Helsinki), `FixedClock` for tests  |
+| Local time                | `domain/local_time.py`: `HELSINKI`, `week_of()`; the only place the time zone is set |
 | Empty routers             | `api/routers/{residents,saunas,weekly_turns,bookings}.py`, included in `api/app.py` |
 
 Errors:
@@ -109,24 +110,27 @@ FastAPI generates an OpenAPI 3.1 specification from the code (code-first). It is
 
 Business rules are enforced in the Domain and Application layers, independently of the REST API and database implementation.
 
+The rules of a one-off booking are separate classes in `domain/booking_rules.py` ([ADR 0006](adr/0006-booking-rules-as-components.md)). `CreateBooking` loads a `BookingContext` once and calls every rule in the list it was given; `main.py` passes `default_booking_rules()` to `create_app()`. To add a rule, write a new class with a `check(booking, context)` method and add it to `default_booking_rules()`.
+
 ### Implemented business rules
 
 - Bookings must have valid, timezone-aware start and end times.
 - Bookings must follow the sauna's opening hours and configured turn duration.
 - An apartment can have at most one weekly fixed turn.
-- Extra bookings are limited by the configured weekly booking limit.
+- Extra bookings are limited by the weekly booking limit of the sauna (counted per sauna).
 - Bookings cannot be made in the past.
 - Bookings cannot exceed the configured maximum advance booking period.
 - Cancellations must respect the configured cancellation deadline.
 - Overlapping one-off bookings are rejected.
 - Conflicts between weekly fixed turns and one-off bookings are rejected when creating bookings or assigning and changing weekly turns.
+- A sauna's opening hours or turn length cannot be changed while a weekly turn or a future booking would no longer fit them (`409`).
 - Invalid operations return descriptive error messages.
 
 ### Time handling
 
-Booking times are compared and stored in UTC. Sauna opening hours, recurring weekly turns and calendar week boundaries are evaluated in the Europe/Helsinki time zone.
+Booking times are compared and stored in UTC. Sauna opening hours, recurring weekly turns and calendar week boundaries are evaluated in the Europe/Helsinki time zone (`domain/local_time.py`).
 
-The Clock interface is used by booking use cases and injected through the API. Weekly turn use cases also support an injected clock, with a system-time fallback for backwards compatibility.
+Every use case that needs the current time (bookings, weekly turns, updating a sauna) gets a `Clock` in its constructor; routers get it with the `CurrentClock` dependency. No use case calls `datetime.now()` ([ADR 0005](adr/0005-time-handling.md)).
 
 ### Default booking policy
 
@@ -139,7 +143,7 @@ The Clock interface is used by booking use cases and injected through the API. W
 
 Calendar weeks run from Monday to Sunday. The advance booking period is calculated as an elapsed duration. Cancellation is permitted exactly at the cancellation deadline.
 
-The current implementation counts an apartment's extra bookings across all saunas and applies the limit configured for the sauna being booked.
+The weekly limit is counted per sauna: bookings in another sauna do not count towards the limit of the sauna being booked, because each sauna has its own `max_extra_bookings_per_week`.
 
 ### Concurrency and limitations
 

@@ -11,3 +11,7 @@ class InvalidApartmentNumberError(DomainError):
 
 class RuleViolationError(DomainError):
     pass
+
+
+class SlotTakenError(DomainError):
+    """The sauna turn is already booked or belongs to a weekly turn."""

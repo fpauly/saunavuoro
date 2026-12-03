@@ -8,10 +8,10 @@ from sqlalchemy.pool import StaticPool
 from saunavuoro.application.errors import ConflictError
 from saunavuoro.domain.apartment import Apartment
 from saunavuoro.domain.booking import Booking
+from saunavuoro.domain.local_time import HELSINKI
 from saunavuoro.domain.resident import Resident
 from saunavuoro.domain.sauna import Sauna
 from saunavuoro.domain.weekly_turn import WeeklyTurn
-from saunavuoro.infrastructure.clock import HELSINKI
 from saunavuoro.infrastructure.persistence import models  # noqa: F401
 from saunavuoro.infrastructure.persistence.database import Base
 from saunavuoro.infrastructure.persistence.in_memory import InMemoryUnitOfWork

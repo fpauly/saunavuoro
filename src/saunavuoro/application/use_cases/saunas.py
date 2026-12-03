@@ -1,11 +1,21 @@
 """Sauna use cases. One class per use case, each with an execute() method."""
 
-from datetime import time
+from datetime import UTC, datetime, time, timedelta
 from uuid import UUID
 
-from saunavuoro.application.errors import NotFoundError
-from saunavuoro.application.ports import UnitOfWork
+from saunavuoro.application.errors import ConflictError, NotFoundError
+from saunavuoro.application.ports import Clock, UnitOfWork
+from saunavuoro.domain.booking import Booking
+from saunavuoro.domain.local_time import HELSINKI
 from saunavuoro.domain.sauna import Sauna
+
+
+def _fits(sauna: Sauna, booking: Booking) -> bool:
+    """True if the booking is still exactly one turn of the sauna."""
+    length = booking.ends_at.astimezone(UTC) - booking.starts_at.astimezone(UTC)
+    return sauna.is_turn_start(booking.starts_at.astimezone(HELSINKI).time()) and (
+        length == timedelta(minutes=sauna.turn_length_minutes)
+    )
 
 
 class CreateSauna:
@@ -59,8 +69,11 @@ class ListSaunas:
 
 
 class UpdateSauna:
-    def __init__(self, uow: UnitOfWork) -> None:
+    """Change a sauna. Refused if a weekly turn or a future booking would no longer fit."""
+
+    def __init__(self, uow: UnitOfWork, clock: Clock) -> None:
         self._uow = uow
+        self._clock = clock
 
     def execute(
         self,
@@ -86,6 +99,31 @@ class UpdateSauna:
                 max_days_ahead=max_days_ahead,
                 cancellation_deadline_hours=cancellation_deadline_hours,
             )
+
+            turns = [
+                t
+                for t in uow.weekly_turns.list_by_sauna(sauna_id)
+                if not sauna.is_turn_start(t.start_time)
+            ]
+            if turns:
+                raise ConflictError(
+                    f"{len(turns)} weekly turn(s) would not fit the new opening hours or turn "
+                    "length. Move or remove them first."
+                )
+
+            bookings = [
+                b
+                for b in uow.bookings.list_by_sauna(
+                    sauna_id, self._clock.now(), datetime.max.replace(tzinfo=UTC)
+                )
+                if not _fits(sauna, b)
+            ]
+            if bookings:
+                raise ConflictError(
+                    f"{len(bookings)} future booking(s) would not fit the new opening hours or "
+                    "turn length. Cancel them first."
+                )
+
             uow.saunas.update(sauna)
             uow.commit()
         return sauna

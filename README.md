@@ -90,6 +90,7 @@ All endpoints are under `/api/v1`.
 | Residents  | `POST/GET /residents` (`?apartment_id=` filter), `GET/PUT/DELETE /residents/{id}` |
 | Saunas     | `POST/GET /saunas`, `GET/PUT/DELETE /saunas/{id}`                         |
 | Weekly turns | `POST/GET /weekly-turns` (`?sauna_id=`, `?apartment_id=` filters), `GET/PUT/DELETE /weekly-turns/{id}` |
+| Bookings   | `GET /bookings/availability`, `POST /bookings`, `DELETE /bookings/{id}`, `GET /bookings/apartment/{id}` |
 
 Rules:
 
@@ -97,6 +98,11 @@ Rules:
 - A resident must belong to an existing apartment.
 - An apartment can have at most one weekly turn, and a weekly turn slot (sauna, weekday, start time) belongs to at most one apartment.
 - A weekly turn must start at one of the sauna's turn start times.
+- A one-off booking is exactly one turn of the sauna, not in the past and at most `max_days_ahead` days ahead.
+- A one-off booking cannot take a turn that is already booked or belongs to a weekly turn.
+- An apartment can have at most `max_extra_bookings_per_week` one-off bookings per sauna in one calendar week (Monday–Sunday).
+- A booking can be cancelled until `cancellation_deadline_hours` before it starts.
+- A sauna's opening hours or turn length cannot be changed while a weekly turn or a future booking would no longer fit them.
 - Missing resources return `404`; invalid input returns `422`; conflicting data returns `409`.
 
 A copy of the specification is stored in `docs/openapi.json`. Update it after changing the API:
@@ -130,7 +136,6 @@ mypy            # strict type checking
 - Backend only; no frontend. Swagger UI is used for testing and demonstration.
 - No authentication or authorisation.
 - No payments or notifications.
-- One-off bookings are not implemented yet.
 
 ## Team
 

@@ -725,7 +725,7 @@
           "saunas"
         ],
         "summary": "Update a sauna",
-        "description": "Change the sauna's name, opening hours or booking rules.",
+        "description": "Change the sauna's name, opening hours or booking rules.\n\nReturns 409 if a weekly turn or a future booking would not fit the new opening hours or\nturn length.",
         "operationId": "update_sauna_api_v1_saunas__sauna_id__put",
         "parameters": [
           {
@@ -762,6 +762,16 @@
           },
           "404": {
             "description": "The resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with existing data.",
             "content": {
               "application/json": {
                 "schema": {

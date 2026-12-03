@@ -1,13 +1,12 @@
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
-from saunavuoro.application.errors import ConflictError, NotFoundError
+from saunavuoro.application.errors import NotFoundError
 from saunavuoro.application.ports import Clock, UnitOfWork
 from saunavuoro.domain.booking import Booking
-from saunavuoro.domain.errors import RuleViolationError
-
-HELSINKI = ZoneInfo("Europe/Helsinki")
+from saunavuoro.domain.booking_rules import BookingContext, BookingRule
+from saunavuoro.domain.local_time import HELSINKI, week_of
 
 
 class CheckAvailability:
@@ -52,9 +51,7 @@ class CheckAvailability:
                     tzinfo=HELSINKI,
                 )
 
-                ends_at = starts_at.astimezone(UTC) + timedelta(
-                    minutes=sauna.turn_length_minutes
-                )
+                ends_at = starts_at.astimezone(UTC) + timedelta(minutes=sauna.turn_length_minutes)
 
                 if starts_at.astimezone(UTC) <= now.astimezone(UTC):
                     continue
@@ -85,9 +82,15 @@ class CheckAvailability:
 
 
 class CreateBooking:
-    def __init__(self, uow: UnitOfWork, clock: Clock) -> None:
+    """Check every booking rule (ADR 0006) and save the booking.
+
+    The rules are given in the constructor; the composition root builds the list.
+    """
+
+    def __init__(self, uow: UnitOfWork, clock: Clock, rules: Sequence[BookingRule]) -> None:
         self._uow = uow
         self._clock = clock
+        self._rules = rules
 
     def execute(
         self,
@@ -112,59 +115,22 @@ class CreateBooking:
             if uow.apartments.get(apartment_id) is None:
                 raise NotFoundError("Apartment", apartment_id)
 
-            # Validate opening hours, duration and booking window.
-            booking.check_fits(sauna)
-            booking.check_booking_window(
-                sauna,
-                self._clock.now(),
+            week_start, week_end = week_of(starts_at)
+
+            context = BookingContext(
+                sauna=sauna,
+                now=self._clock.now(),
+                sauna_bookings=uow.bookings.list_by_sauna(sauna_id, starts_at, ends_at),
+                weekly_turns=uow.weekly_turns.list_by_sauna(sauna_id),
+                apartment_week_bookings=[
+                    b
+                    for b in uow.bookings.list_by_apartment(apartment_id, week_start, week_end)
+                    if b.sauna_id == sauna_id
+                ],
             )
 
-            local_start = starts_at.astimezone(HELSINKI)
-
-            # Prevent conflicts with weekly fixed turns.
-            weekly_turn = uow.weekly_turns.get_by_slot(
-                sauna_id,
-                local_start.weekday(),
-                local_start.time(),
-            )
-
-            if weekly_turn is not None:
-                raise ConflictError("This sauna turn is reserved as a weekly fixed turn.")
-
-            # Prevent overlapping one-off bookings.
-            existing_bookings = uow.bookings.list_by_sauna(
-                sauna_id,
-                starts_at,
-                ends_at,
-            )
-
-            if any(booking.overlaps(existing) for existing in existing_bookings):
-                raise ConflictError("This booking overlaps with an existing booking.")
-
-            # Determine the calendar week in Helsinki time.
-            monday = local_start.date() - timedelta(days=local_start.weekday())
-
-            week_start = datetime.combine(
-                monday,
-                time.min,
-                tzinfo=HELSINKI,
-            )
-
-            week_end = week_start + timedelta(days=7)
-
-            weekly_bookings = uow.bookings.list_by_apartment(
-                apartment_id,
-                week_start,
-                week_end,
-            )
-
-            # Enforce the weekly extra booking limit.
-            if len(weekly_bookings) >= sauna.max_extra_bookings_per_week:
-                raise RuleViolationError(
-                    "The maximum number of extra bookings per week "
-                    f"({sauna.max_extra_bookings_per_week}) "
-                    "has been reached."
-                )
+            for rule in self._rules:
+                rule.check(booking, context)
 
             uow.bookings.add(booking)
             uow.commit()
@@ -192,11 +158,7 @@ class CancelBooking:
             if sauna is None:
                 raise NotFoundError("Sauna", booking.sauna_id)
 
-            # Enforce the cancellation deadline.
-            booking.check_cancellation(
-                sauna,
-                self._clock.now(),
-            )
+            booking.check_cancellation(sauna, self._clock.now())
 
             uow.bookings.delete(booking_id)
             uow.commit()

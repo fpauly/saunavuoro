@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, status
 
-from saunavuoro.api.dependencies import Uow
+from saunavuoro.api.dependencies import CurrentClock, Uow
 from saunavuoro.api.schemas.errors import error_responses
 from saunavuoro.api.schemas.saunas import SaunaIn, SaunaOut
 from saunavuoro.application.use_cases.saunas import (
@@ -60,11 +60,15 @@ def get_sauna(sauna_id: UUID, uow: Uow) -> SaunaOut:
 @router.put(
     "/{sauna_id}",
     summary="Update a sauna",
-    responses=error_responses(404, 422),
+    responses=error_responses(404, 409, 422),
 )
-def update_sauna(sauna_id: UUID, body: SaunaIn, uow: Uow) -> SaunaOut:
-    """Change the sauna's name, opening hours or booking rules."""
-    sauna = UpdateSauna(uow).execute(
+def update_sauna(sauna_id: UUID, body: SaunaIn, uow: Uow, clock: CurrentClock) -> SaunaOut:
+    """Change the sauna's name, opening hours or booking rules.
+
+    Returns 409 if a weekly turn or a future booking would not fit the new opening hours or
+    turn length.
+    """
+    sauna = UpdateSauna(uow, clock).execute(
         sauna_id,
         body.name,
         body.opens_at,

@@ -1,7 +1,6 @@
 from datetime import datetime
-from zoneinfo import ZoneInfo
 
-HELSINKI = ZoneInfo("Europe/Helsinki")
+from saunavuoro.domain.local_time import HELSINKI
 
 
 class SystemClock:
