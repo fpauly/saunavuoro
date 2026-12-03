@@ -864,6 +864,98 @@
         }
       }
     },
+    "/api/v1/saunas/{sauna_id}/schedule": {
+      "get": {
+        "tags": [
+          "saunas"
+        ],
+        "summary": "Get the schedule of a sauna",
+        "description": "Return every turn of the sauna from `start_date` for `days` days.\n\nEach turn is `free`, `weekly` or `booked`, with the apartment that has it.",
+        "operationId": "get_sauna_schedule_api_v1_saunas__sauna_id__schedule_get",
+        "parameters": [
+          {
+            "name": "sauna_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Sauna Id"
+            }
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "First day of the schedule.",
+              "title": "Start Date"
+            },
+            "description": "First day of the schedule."
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 7,
+              "minimum": 1,
+              "description": "Number of days: 1 for a day, 7 for a week.",
+              "default": 1,
+              "title": "Days"
+            },
+            "description": "Number of days: 1 for a day, 7 for a week."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScheduledTurnOut"
+                  },
+                  "title": "Response Get Sauna Schedule Api V1 Saunas  Sauna Id  Schedule Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request data, or a business rule was broken.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    }
+                  ],
+                  "title": "Response 422 Get Sauna Schedule Api V1 Saunas  Sauna Id  Schedule Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/weekly-turns": {
       "post": {
         "tags": [
@@ -1207,18 +1299,18 @@
         }
       }
     },
-    "/api/v1/bookings/availability": {
+    "/api/v1/saunas/{sauna_id}/availability": {
       "get": {
         "tags": [
           "bookings"
         ],
         "summary": "Check sauna availability",
         "description": "Return all free turn start times for a sauna on a given day.",
-        "operationId": "check_availability_api_v1_bookings_availability_get",
+        "operationId": "check_availability_api_v1_saunas__sauna_id__availability_get",
         "parameters": [
           {
             "name": "sauna_id",
-            "in": "query",
+            "in": "path",
             "required": true,
             "schema": {
               "type": "string",
@@ -1249,7 +1341,7 @@
                   "items": {
                     "type": "string"
                   },
-                  "title": "Response Check Availability Api V1 Bookings Availability Get"
+                  "title": "Response Check Availability Api V1 Saunas  Sauna Id  Availability Get"
                 }
               }
             }
@@ -1277,7 +1369,7 @@
                       "$ref": "#/components/schemas/ValidationErrorResponse"
                     }
                   ],
-                  "title": "Response 422 Check Availability Api V1 Bookings Availability Get"
+                  "title": "Response 422 Check Availability Api V1 Saunas  Sauna Id  Availability Get"
                 }
               }
             }
@@ -1361,7 +1453,7 @@
           "bookings"
         ],
         "summary": "Cancel a booking",
-        "description": "Cancel an existing booking.",
+        "description": "Cancel a booking of the apartment. Another apartment's booking returns 403.",
         "operationId": "cancel_booking_api_v1_bookings__booking_id__delete",
         "parameters": [
           {
@@ -1373,11 +1465,33 @@
               "format": "uuid",
               "title": "Booking Id"
             }
+          },
+          {
+            "name": "apartment_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Apartment cancelling the booking.",
+              "title": "Apartment Id"
+            },
+            "description": "Apartment cancelling the booking."
           }
         ],
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "403": {
+            "description": "The apartment may not change this resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "404": {
             "description": "The resource was not found.",
@@ -1410,14 +1524,14 @@
         }
       }
     },
-    "/api/v1/bookings/apartment/{apartment_id}": {
+    "/api/v1/apartments/{apartment_id}/bookings": {
       "get": {
         "tags": [
           "bookings"
         ],
         "summary": "List apartment bookings",
         "description": "Return weekly turn and upcoming bookings of an apartment.",
-        "operationId": "list_apartment_bookings_api_v1_bookings_apartment__apartment_id__get",
+        "operationId": "list_apartment_bookings_api_v1_apartments__apartment_id__bookings_get",
         "parameters": [
           {
             "name": "apartment_id",
@@ -1464,7 +1578,7 @@
                       "$ref": "#/components/schemas/ValidationErrorResponse"
                     }
                   ],
-                  "title": "Response 422 List Apartment Bookings Api V1 Bookings Apartment  Apartment Id  Get"
+                  "title": "Response 422 List Apartment Bookings Api V1 Apartments  Apartment Id  Bookings Get"
                 }
               }
             }
@@ -1886,6 +2000,49 @@
         ],
         "title": "SaunaOut",
         "description": "A sauna of the building."
+      },
+      "ScheduledTurnOut": {
+        "properties": {
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At",
+            "description": "Start of the turn (Europe/Helsinki)."
+          },
+          "status": {
+            "$ref": "#/components/schemas/TurnStatus",
+            "description": "free, weekly (fixed weekly turn) or booked (one-off)."
+          },
+          "apartment_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apartment Id",
+            "description": "Apartment that has the turn."
+          }
+        },
+        "type": "object",
+        "required": [
+          "starts_at",
+          "status"
+        ],
+        "title": "ScheduledTurnOut",
+        "description": "One turn of a sauna's schedule."
+      },
+      "TurnStatus": {
+        "type": "string",
+        "enum": [
+          "free",
+          "weekly",
+          "booked"
+        ],
+        "title": "TurnStatus"
       },
       "ValidationError": {
         "properties": {

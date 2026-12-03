@@ -36,7 +36,7 @@ The main decision was to use Clean Architecture instead of a layered FastAPI app
 - **Data is converted twice.** ORM model ↔ entity in the repositories, and entity ↔ Pydantic schema in the API layer. Each new field must be added in four places (entity, ORM model, schema, migration).
 - **Two repository implementations to maintain.** Every new repository method must be written for both SQL and in-memory, and the in-memory version can drift from the real behaviour. The shared integration tests reduce this risk, but only for methods that are tested.
 - **Steeper start for the team.** Ports, `Protocol`, the unit of work and the composition root were new to some members. The first feature took longer than it would have in a simple layered app.
-- **The dependency rule is checked only by review.** Nothing stops a developer from importing SQLAlchemy in a use case. A tool such as `import-linter` could check this in CI.
+- **The dependency rule needs its own check.** Python does not stop a developer from importing SQLAlchemy in a use case. We added `tests/unit/test_dependency_rule.py`, which parses the imports of every layer and fails on a forbidden one, so the rule is enforced by the test suite instead of by review.
 
 ### Evaluation
 
@@ -71,7 +71,5 @@ The trade-off is that no automatic test runs against PostgreSQL. SQLite does not
 
 ## 4. Risks and future work
 
-- **Changing a sauna's turn grid** while future bookings exist could allow overlapping bookings. The update-sauna use case should reject this, or we should add an exclusion constraint.
 - **Weekly limit under concurrency** is not guaranteed by the database. Row locking on the apartment could close this gap if needed.
-- **No authentication.** Residents are identified only by apartment ID in the request. Adding authentication would affect the API layer and add a "current apartment" port, but not the domain.
-- **Automatic check of the dependency rule** with `import-linter` would make the architecture enforceable instead of a convention.
+- **No authentication.** Residents are identified only by apartment ID in the request (for example, cancelling requires the booking's own `apartment_id`, otherwise `403`). Adding authentication would affect the API layer and add a "current apartment" port, but not the domain.

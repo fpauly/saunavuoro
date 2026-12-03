@@ -88,9 +88,9 @@ All endpoints are under `/api/v1`.
 | ---------- | ------------------------------------------------------------------------- |
 | Apartments | `POST/GET /apartments`, `GET/PUT/DELETE /apartments/{id}`                 |
 | Residents  | `POST/GET /residents` (`?apartment_id=` filter), `GET/PUT/DELETE /residents/{id}` |
-| Saunas     | `POST/GET /saunas`, `GET/PUT/DELETE /saunas/{id}`                         |
+| Saunas     | `POST/GET /saunas`, `GET/PUT/DELETE /saunas/{id}`, `GET /saunas/{id}/schedule?start_date=&days=`, `GET /saunas/{id}/availability?booking_date=` |
 | Weekly turns | `POST/GET /weekly-turns` (`?sauna_id=`, `?apartment_id=` filters), `GET/PUT/DELETE /weekly-turns/{id}` |
-| Bookings   | `GET /bookings/availability`, `POST /bookings`, `DELETE /bookings/{id}`, `GET /bookings/apartment/{id}` |
+| Bookings   | `POST /bookings`, `DELETE /bookings/{id}?apartment_id=`, `GET /apartments/{id}/bookings` |
 
 Rules:
 
@@ -101,9 +101,9 @@ Rules:
 - A one-off booking is exactly one turn of the sauna, not in the past and at most `max_days_ahead` days ahead.
 - A one-off booking cannot take a turn that is already booked or belongs to a weekly turn.
 - An apartment can have at most `max_extra_bookings_per_week` one-off bookings per sauna in one calendar week (Monday–Sunday).
-- A booking can be cancelled until `cancellation_deadline_hours` before it starts.
+- A booking can be cancelled only by its own apartment, until `cancellation_deadline_hours` before it starts.
 - A sauna's opening hours or turn length cannot be changed while a weekly turn or a future booking would no longer fit them.
-- Missing resources return `404`; invalid input returns `422`; conflicting data returns `409`.
+- Missing resources return `404`; invalid input returns `422`; conflicting data returns `409`; changing another apartment's booking returns `403`.
 
 A copy of the specification is stored in `docs/openapi.json`. Update it after changing the API:
 
@@ -128,7 +128,7 @@ mypy            # strict type checking
 ## Assumptions
 
 - The system serves a single apartment building with one or more saunas.
-- Sauna turns are one hour long and start on the full hour.
+- Each sauna has its own turn length (60 minutes by default); turns follow each other from the opening time.
 - All times are in the Europe/Helsinki time zone.
 
 ## Limitations
