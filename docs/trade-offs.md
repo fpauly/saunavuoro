@@ -48,7 +48,7 @@ For the CRUD resources (apartments, residents) Clean Architecture costs more tha
 
 Checking rules only in the use cases leaves a race condition: two parallel requests can both see a turn as free. Locking the sauna row (`SELECT … FOR UPDATE`) would solve this for every rule, but it adds locking code to the repositories and serialises requests. A PostgreSQL exclusion constraint would prevent any time overlap, but it needs an extension and cannot be tested on SQLite.
 
-We chose unique constraints on `(sauna_id, starts_at)` and `(sauna_id, weekday, start_time)`, which are enough because turns are on a fixed time grid. The unit of work translates a constraint error into `ConflictError` (`409`). The cost is that integrity depends on the grid not changing while bookings exist, and the weekly booking limit is checked only in code. We accept this because a broken weekly limit means one extra booking, while a double booking means two households at the sauna at the same time.
+We chose unique constraints on `(sauna_id, starts_at)` and `(sauna_id, weekday, start_time)`, which are enough because turns are on a fixed time grid. The unit of work translates a constraint error into `ConflictError` (`409`). The cost is that integrity depends on the grid not changing while bookings exist (`UpdateSauna` therefore refuses changes that would move a weekly turn or a future booking off the grid), and the weekly booking limit is checked only in code. We accept this because a broken weekly limit means one extra booking, while a double booking means two households at the sauna at the same time.
 
 ### 3.2 Exceptions or result types
 

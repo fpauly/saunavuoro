@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, status
 
-from saunavuoro.api.dependencies import CurrentClock, Uow
+from saunavuoro.api.dependencies import BookingRules, CurrentClock, Uow
 from saunavuoro.api.schemas.bookings import (
     ApartmentBookingsOut,
     BookingIn,
@@ -52,10 +52,11 @@ def create_booking(
     body: BookingIn,
     uow: Uow,
     clock: CurrentClock,
+    rules: BookingRules,
 ) -> BookingOut:
     """Create a one-off booking."""
 
-    booking = CreateBooking(uow, clock).execute(
+    booking = CreateBooking(uow, clock, rules).execute(
         body.sauna_id,
         body.apartment_id,
         body.starts_at,

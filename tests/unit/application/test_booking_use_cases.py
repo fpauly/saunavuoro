@@ -1,5 +1,4 @@
 from datetime import datetime, time, timedelta
-from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -14,13 +13,15 @@ from saunavuoro.application.use_cases.weekly_turns import (
     ChangeWeeklyTurn,
 )
 from saunavuoro.domain.apartment import Apartment
-from saunavuoro.domain.errors import RuleViolationError
+from saunavuoro.domain.booking_rules import default_booking_rules
+from saunavuoro.domain.errors import RuleViolationError, SlotTakenError
+from saunavuoro.domain.local_time import HELSINKI
 from saunavuoro.domain.sauna import Sauna
 from saunavuoro.domain.weekly_turn import WeeklyTurn
 from saunavuoro.infrastructure.clock import FixedClock
 from saunavuoro.infrastructure.persistence.in_memory import InMemoryUnitOfWork
 
-HELSINKI = ZoneInfo("Europe/Helsinki")
+RULES = default_booking_rules()
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=HELSINKI)
 START = NOW.replace(hour=18)
 END = START + timedelta(hours=1)
@@ -55,7 +56,7 @@ def test_create_valid_booking(
 ) -> None:
     uow, sauna, apartment, clock = setup
 
-    booking = CreateBooking(uow, clock).execute(sauna.id, apartment.id, START, END)
+    booking = CreateBooking(uow, clock, RULES).execute(sauna.id, apartment.id, START, END)
 
     with uow:
         assert uow.bookings.get(booking.id) is not None
@@ -69,7 +70,7 @@ def test_reject_booking_outside_opening_hours(
     start = NOW.replace(hour=15)
 
     with pytest.raises(RuleViolationError, match="allowed sauna turn time"):
-        CreateBooking(uow, clock).execute(
+        CreateBooking(uow, clock, RULES).execute(
             sauna.id,
             apartment.id,
             start,
@@ -85,7 +86,7 @@ def test_reject_booking_in_past(
     start = START - timedelta(days=1)
 
     with pytest.raises(RuleViolationError, match="past"):
-        CreateBooking(uow, clock).execute(
+        CreateBooking(uow, clock, RULES).execute(
             sauna.id,
             apartment.id,
             start,
@@ -101,7 +102,7 @@ def test_reject_booking_too_far_ahead(
     start = START + timedelta(days=15)
 
     with pytest.raises(RuleViolationError, match="14 days ahead"):
-        CreateBooking(uow, clock).execute(
+        CreateBooking(uow, clock, RULES).execute(
             sauna.id,
             apartment.id,
             start,
@@ -114,10 +115,10 @@ def test_reject_second_booking_in_same_week(
 ) -> None:
     uow, sauna, apartment, clock = setup
 
-    CreateBooking(uow, clock).execute(sauna.id, apartment.id, START, END)
+    CreateBooking(uow, clock, RULES).execute(sauna.id, apartment.id, START, END)
 
-    with pytest.raises(RuleViolationError, match="maximum number"):
-        CreateBooking(uow, clock).execute(
+    with pytest.raises(RuleViolationError, match="the limit is 1"):
+        CreateBooking(uow, clock, RULES).execute(
             sauna.id,
             apartment.id,
             START + timedelta(days=1),
@@ -125,14 +126,37 @@ def test_reject_second_booking_in_same_week(
         )
 
 
+def test_bookings_in_another_sauna_do_not_count_towards_the_limit(
+    setup: tuple[InMemoryUnitOfWork, Sauna, Apartment, FixedClock],
+) -> None:
+    uow, sauna, apartment, clock = setup
+    other = Sauna(name="Upper sauna", opens_at=time(16, 0), closes_at=time(22, 0))
+
+    with uow:
+        uow.saunas.add(other)
+        uow.commit()
+
+    CreateBooking(uow, clock, RULES).execute(other.id, apartment.id, START, END)
+
+    booking = CreateBooking(uow, clock, RULES).execute(
+        sauna.id,
+        apartment.id,
+        START + timedelta(days=1),
+        END + timedelta(days=1),
+    )
+
+    with uow:
+        assert uow.bookings.get(booking.id) is not None
+
+
 def test_allow_booking_in_next_week(
     setup: tuple[InMemoryUnitOfWork, Sauna, Apartment, FixedClock],
 ) -> None:
     uow, sauna, apartment, clock = setup
 
-    CreateBooking(uow, clock).execute(sauna.id, apartment.id, START, END)
+    CreateBooking(uow, clock, RULES).execute(sauna.id, apartment.id, START, END)
 
-    booking = CreateBooking(uow, clock).execute(
+    booking = CreateBooking(uow, clock, RULES).execute(
         sauna.id,
         apartment.id,
         START + timedelta(days=7),
@@ -154,10 +178,10 @@ def test_reject_duplicate_booking(
         uow.apartments.add(second_apartment)
         uow.commit()
 
-    CreateBooking(uow, clock).execute(sauna.id, apartment.id, START, END)
+    CreateBooking(uow, clock, RULES).execute(sauna.id, apartment.id, START, END)
 
-    with pytest.raises(ConflictError):
-        CreateBooking(uow, clock).execute(sauna.id, second_apartment.id, START, END)
+    with pytest.raises(SlotTakenError):
+        CreateBooking(uow, clock, RULES).execute(sauna.id, second_apartment.id, START, END)
 
 
 def test_reject_booking_conflicting_with_weekly_turn(
@@ -176,8 +200,8 @@ def test_reject_booking_conflicting_with_weekly_turn(
         uow.weekly_turns.add(weekly_turn)
         uow.commit()
 
-    with pytest.raises(ConflictError, match="weekly fixed turn"):
-        CreateBooking(uow, clock).execute(sauna.id, apartment.id, START, END)
+    with pytest.raises(SlotTakenError, match="weekly fixed turn"):
+        CreateBooking(uow, clock, RULES).execute(sauna.id, apartment.id, START, END)
 
 
 def test_cancel_booking_before_deadline(
@@ -185,7 +209,7 @@ def test_cancel_booking_before_deadline(
 ) -> None:
     uow, sauna, apartment, clock = setup
 
-    booking = CreateBooking(uow, clock).execute(sauna.id, apartment.id, START, END)
+    booking = CreateBooking(uow, clock, RULES).execute(sauna.id, apartment.id, START, END)
 
     CancelBooking(uow, clock).execute(booking.id)
 
@@ -198,7 +222,7 @@ def test_reject_cancellation_after_deadline(
 ) -> None:
     uow, sauna, apartment, clock = setup
 
-    booking = CreateBooking(uow, clock).execute(sauna.id, apartment.id, START, END)
+    booking = CreateBooking(uow, clock, RULES).execute(sauna.id, apartment.id, START, END)
 
     late_clock = FixedClock(START - timedelta(hours=1))
 
@@ -214,7 +238,7 @@ def test_booked_slot_is_not_available(
 ) -> None:
     uow, sauna, apartment, clock = setup
 
-    CreateBooking(uow, clock).execute(sauna.id, apartment.id, START, END)
+    CreateBooking(uow, clock, RULES).execute(sauna.id, apartment.id, START, END)
 
     available = CheckAvailability(uow, clock).execute(sauna.id, START.date())
 
@@ -227,7 +251,7 @@ def test_reject_weekly_turn_conflicting_with_booking(
 ) -> None:
     uow, sauna, apartment, clock = setup
 
-    CreateBooking(uow, clock).execute(sauna.id, apartment.id, START, END)
+    CreateBooking(uow, clock, RULES).execute(sauna.id, apartment.id, START, END)
 
     with pytest.raises(
         ConflictError,
@@ -256,7 +280,7 @@ def test_reject_weekly_turn_change_conflicting_with_booking(
         time(17, 0),
     )
 
-    CreateBooking(uow, clock).execute(sauna.id, apartment.id, START, END)
+    CreateBooking(uow, clock, RULES).execute(sauna.id, apartment.id, START, END)
 
     with pytest.raises(
         ConflictError,

@@ -10,12 +10,13 @@ from saunavuoro.application.errors import (
     ConflictError,
     NotFoundError,
 )
-from saunavuoro.domain.errors import DomainError
+from saunavuoro.domain.errors import DomainError, SlotTakenError
 
 _STATUS_BY_ERROR: dict[type[Exception], int] = {
     NotFoundError: status.HTTP_404_NOT_FOUND,
     AlreadyExistsError: status.HTTP_409_CONFLICT,
     ConflictError: status.HTTP_409_CONFLICT,
+    SlotTakenError: status.HTTP_409_CONFLICT,
 }
 
 

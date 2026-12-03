@@ -1,7 +1,7 @@
 # ADR 0006: Implement booking rules as separate rule components
 
-- **Status:** Proposed
-- **Date:** 2026-11-28
+- **Status:** Accepted
+- **Date:** 2026-11-28 (accepted 2026-12-03)
 
 ## Context
 
@@ -10,7 +10,7 @@ The value of SaunaVuoro is in its booking rules, and the topic proposal expects 
 1. The start time is a turn start inside the sauna's opening hours.
 2. The turn is not in the past and not more than `max_days_ahead` days ahead.
 3. The turn is not already booked and does not clash with a weekly turn.
-4. The apartment has fewer than `max_extra_bookings_per_week` bookings in that week.
+4. The apartment has fewer than `max_extra_bookings_per_week` bookings of that sauna in that calendar week (Monday–Sunday, local time).
 
 Cancelling has its own rule: the booking cannot be cancelled less than `cancellation_deadline_hours` before it starts.
 
@@ -22,14 +22,24 @@ Each rule is a small class that implements one interface:
 
 ```python
 class BookingRule(Protocol):
-    def check(self, request: BookingRequest, context: BookingContext) -> None:
-        """Raise RuleViolationError if the rule is broken."""
+    def check(self, booking: Booking, context: BookingContext) -> None:
+        """Raise a DomainError if the rule is broken."""
 ```
 
-- `BookingRequest` holds the sauna, the apartment and the start time.
-- `BookingContext` holds the data the rules need, loaded once by the use case: the current time, existing bookings of the sauna and of the apartment for that week, and the weekly turns of the sauna.
-- Rules that need only domain data live in the domain layer (`domain/booking_rules.py`) and do not use repositories.
-- `CreateBooking` receives a list of rules in its constructor, loads the context, calls every rule, and saves the booking. The list is built in the composition root.
+- The new `Booking` entity itself is the request: it already holds the sauna, the apartment, the start and the end time.
+- `BookingContext` holds the data the rules need, loaded once by the use case: the sauna, the current time, the bookings of the sauna that overlap the requested turn, the weekly turns of the sauna, and the apartment's bookings of that sauna in the same week.
+- The rules use only domain data, so they live in the domain layer (`domain/booking_rules.py`) and do not use repositories:
+
+  | Rule | Checks | Error |
+  | ---- | ------ | ----- |
+  | `StartsOnTurn` | Start is a turn start inside the opening hours; duration is one turn | `RuleViolationError` (422) |
+  | `WithinBookingWindow` | Not in the past, at most `max_days_ahead` days ahead | `RuleViolationError` (422) |
+  | `NoWeeklyTurnClash` | The turn does not belong to a weekly turn | `SlotTakenError` (409) |
+  | `TurnIsFree` | The turn is not already booked | `SlotTakenError` (409) |
+  | `WeeklyBookingLimit` | Fewer than `max_extra_bookings_per_week` bookings of the sauna that week | `RuleViolationError` (422) |
+
+- `CreateBooking` receives a list of rules in its constructor, loads the context, calls every rule, and saves the booking. The list comes from `default_booking_rules()` and is passed in the composition root (`main.py` → `create_app(booking_rules=...)`); the router gets it with the `BookingRules` dependency.
+- A taken turn is a conflict, not invalid input, so it has its own domain error `SlotTakenError`, which the API maps to `409` like `ConflictError`.
 
 Adding a rule, such as a maintenance closure, means writing a new class and adding it to the list. `CreateBooking` does not change.
 
@@ -45,7 +55,7 @@ Adding a rule, such as a maintenance closure, means writing a new class and addi
 ## Consequences
 
 - **Positive:** Each rule has its own unit tests with `FixedClock` and plain domain objects, with no repositories.
-- **Positive:** Error messages are specific, because each rule raises its own message (for example "Apartment A 12 already has 1 extra booking in week 49.").
+- **Positive:** Error messages are specific, because each rule raises its own message (for example "The apartment already has 1 extra booking(s) in Lower sauna in week 49; the limit is 1.").
 - **Negative:** Only the first broken rule is reported. Collecting all broken rules would need a different return value and is not needed for the API.
 - **Negative:** When a new rule needs new data, `BookingContext` and the use case that loads it must still change.
-- **Status note:** The booking use cases on the `ronja` branch currently check only that the slot is free. This ADR describes the target design for the remaining rules and will be marked Accepted when they are implemented.
+- **Negative:** `CheckAvailability` repeats the time window, weekly turn and free-turn checks for every slot instead of calling the rules, because it has no apartment. If those rules change, it must be updated too.

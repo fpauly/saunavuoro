@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 from fastapi.testclient import TestClient
 
 from saunavuoro.api.app import create_app
+from saunavuoro.domain.booking_rules import default_booking_rules
 from saunavuoro.infrastructure.clock import FixedClock
 from saunavuoro.infrastructure.persistence.in_memory import InMemoryUnitOfWork
 
@@ -22,6 +23,7 @@ def make_client(now: datetime = NOW) -> TestClient:
         create_app(
             uow_factory=lambda: uow,
             clock=FixedClock(now),
+            booking_rules=default_booking_rules(),
         )
     )
 
@@ -201,7 +203,7 @@ def test_weekly_booking_limit_returns_422() -> None:
     )
 
     assert response.status_code == 422
-    assert "maximum number" in response.json()["detail"]
+    assert "the limit is 1" in response.json()["detail"]
 
 
 def test_booking_conflicting_with_weekly_turn_returns_409() -> None:

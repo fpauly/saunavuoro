@@ -2,13 +2,11 @@
 
 from datetime import UTC, datetime, time, timedelta
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from saunavuoro.application.errors import AlreadyExistsError, ConflictError, NotFoundError
 from saunavuoro.application.ports import Clock, UnitOfWork
+from saunavuoro.domain.local_time import HELSINKI
 from saunavuoro.domain.weekly_turn import WEEKDAY_NAMES, WeeklyTurn
-
-HELSINKI = ZoneInfo("Europe/Helsinki")
 
 
 def _check_turn_is_allowed(
@@ -77,11 +75,7 @@ def _check_turn_is_allowed(
 
 
 class AssignWeeklyTurn:
-    def __init__(
-        self,
-        uow: UnitOfWork,
-        clock: Clock | None = None,
-    ) -> None:
+    def __init__(self, uow: UnitOfWork, clock: Clock) -> None:
         self._uow = uow
         self._clock = clock
 
@@ -99,7 +93,7 @@ class AssignWeeklyTurn:
             start_time=start_time,
         )
 
-        now = self._clock.now() if self._clock is not None else datetime.now(HELSINKI)
+        now = self._clock.now()
 
         with self._uow as uow:
             _check_turn_is_allowed(uow, turn, now)
@@ -145,11 +139,7 @@ class ListWeeklyTurns:
 
 
 class ChangeWeeklyTurn:
-    def __init__(
-        self,
-        uow: UnitOfWork,
-        clock: Clock | None = None,
-    ) -> None:
+    def __init__(self, uow: UnitOfWork, clock: Clock) -> None:
         self._uow = uow
         self._clock = clock
 
@@ -169,7 +159,7 @@ class ChangeWeeklyTurn:
             start_time=start_time,
         )
 
-        now = self._clock.now() if self._clock is not None else datetime.now(HELSINKI)
+        now = self._clock.now()
 
         with self._uow as uow:
             if uow.weekly_turns.get(turn_id) is None:

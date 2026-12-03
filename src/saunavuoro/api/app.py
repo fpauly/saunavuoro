@@ -1,9 +1,12 @@
+from collections.abc import Sequence
+
 from fastapi import FastAPI
 
 from saunavuoro.api.dependencies import UnitOfWorkFactory
 from saunavuoro.api.errors import register_error_handlers
 from saunavuoro.api.routers import apartments, bookings, residents, saunas, weekly_turns
 from saunavuoro.application.ports import Clock
+from saunavuoro.domain.booking_rules import BookingRule
 
 DESCRIPTION = """
 REST API for booking sauna turns in a Finnish apartment building.
@@ -24,7 +27,11 @@ TAGS = [
 ]
 
 
-def create_app(uow_factory: UnitOfWorkFactory, clock: Clock) -> FastAPI:
+def create_app(
+    uow_factory: UnitOfWorkFactory,
+    clock: Clock,
+    booking_rules: Sequence[BookingRule],
+) -> FastAPI:
     app = FastAPI(
         title="SaunaVuoro API",
         description=DESCRIPTION,
@@ -33,6 +40,7 @@ def create_app(uow_factory: UnitOfWorkFactory, clock: Clock) -> FastAPI:
     )
     app.state.uow_factory = uow_factory
     app.state.clock = clock
+    app.state.booking_rules = booking_rules
     register_error_handlers(app)
 
     @app.get("/health", include_in_schema=False)
