@@ -1,5 +1,16 @@
 # Architecture and Design
 
+## Diagrams
+
+| Diagram | File |
+| ------- | ---- |
+| Layer component diagram | [diagrams/layer-component-diagram.svg](diagrams/layer-component-diagram.svg) |
+| Data model (ER) | [diagrams/er-data-model.svg](diagrams/er-data-model.svg) |
+| Deployment | [diagrams/deployment-diagram.svg](diagrams/deployment-diagram.svg) |
+| Sequence: create an apartment | [diagrams/sequence-create-apartment.svg](diagrams/sequence-create-apartment.svg) |
+| Components of the booking feature | [below](#booking-components) |
+| Sequence: create a booking | [below](#request-flow-post-apiv1bookings) |
+
 ## Layers and the dependency rule
 
 ```text
@@ -80,6 +91,8 @@ Errors:
 | `RuleViolationError("...")`                  | domain      | 422  |
 | `NotFoundError(resource, id)`                | application | 404  |
 | `ConflictError("...")`, `AlreadyExistsError` | application | 409  |
+| `SlotTakenError("...")`                     | domain      | 409  |
+| `NotAllowedError("...")`                    | application | 403  |
 
 A database constraint error on `commit()` (for example two bookings of the same turn, or deleting
 a sauna that still has bookings) is turned into `ConflictError` by the unit of work.
@@ -125,6 +138,75 @@ The rules of a one-off booking are separate classes in `domain/booking_rules.py`
 - Conflicts between weekly fixed turns and one-off bookings are rejected when creating bookings or assigning and changing weekly turns.
 - A sauna's opening hours or turn length cannot be changed while a weekly turn or a future booking would no longer fit them (`409`).
 - Invalid operations return descriptive error messages.
+
+### Booking components
+
+```mermaid
+flowchart TB
+    subgraph API
+        BR[routers/bookings.py]
+        DEP[dependencies.py<br/>Uow, CurrentClock, BookingRules]
+    end
+    subgraph Application
+        UC[use_cases/bookings.py<br/>CreateBooking, CancelBooking,<br/>CheckAvailability, ListApartmentBookings]
+        PORTS[ports.py<br/>UnitOfWork, BookingRepository,<br/>WeeklyTurnRepository, Clock]
+    end
+    subgraph Domain
+        RULES[booking_rules.py<br/>BookingRule, BookingContext,<br/>5 rule classes]
+        ENT[booking.py, sauna.py, weekly_turn.py]
+        LT[local_time.py]
+    end
+    subgraph Infrastructure
+        SQL[booking_repository.py<br/>unit_of_work.py]
+        CLK[clock.py<br/>SystemClock, FixedClock]
+    end
+    MAIN[main.py<br/>composition root]
+
+    BR --> DEP
+    BR --> UC
+    UC --> PORTS
+    UC --> RULES
+    RULES --> ENT
+    RULES --> LT
+    SQL -. implements .-> PORTS
+    CLK -. implements .-> PORTS
+    MAIN --> BR
+    MAIN --> SQL
+    MAIN --> CLK
+    MAIN --> RULES
+```
+
+All arrows point inward. `tests/unit/test_dependency_rule.py` fails if a layer imports an outer layer or a framework it must not use.
+
+### Request flow: `POST /api/v1/bookings`
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant R as routers/bookings.py
+    participant U as CreateBooking
+    participant W as UnitOfWork
+    participant Rules as BookingRule list
+    C->>R: POST /api/v1/bookings
+    R->>U: CreateBooking(uow, clock, rules).execute(...)
+    U->>W: get sauna and apartment
+    alt not found
+        U-->>R: NotFoundError
+        R-->>C: 404
+    end
+    U->>W: load bookings, weekly turns, apartment's bookings of the week
+    U->>Rules: check(booking, context) for every rule
+    alt a rule is broken
+        Rules-->>R: RuleViolationError / SlotTakenError
+        R-->>C: 422 / 409
+    end
+    U->>W: add(booking), commit()
+    R-->>C: 201 BookingOut
+```
+
+### Sauna schedule
+
+`GET /api/v1/saunas/{id}/schedule?start_date=2026-12-01&days=7` returns every turn of the sauna for one to seven days. Each turn is `free`, `weekly` or `booked`, with the apartment that has it (`domain/schedule.py`, `GetSaunaSchedule`).
 
 ### Time handling
 

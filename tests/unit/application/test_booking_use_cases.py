@@ -1,8 +1,9 @@
 from datetime import datetime, time, timedelta
+from uuid import uuid4
 
 import pytest
 
-from saunavuoro.application.errors import ConflictError
+from saunavuoro.application.errors import ConflictError, NotAllowedError
 from saunavuoro.application.use_cases.bookings import (
     CancelBooking,
     CheckAvailability,
@@ -211,10 +212,21 @@ def test_cancel_booking_before_deadline(
 
     booking = CreateBooking(uow, clock, RULES).execute(sauna.id, apartment.id, START, END)
 
-    CancelBooking(uow, clock).execute(booking.id)
+    CancelBooking(uow, clock).execute(booking.id, apartment.id)
 
     with uow:
         assert uow.bookings.get(booking.id) is None
+
+
+def test_reject_cancellation_by_another_apartment(
+    setup: tuple[InMemoryUnitOfWork, Sauna, Apartment, FixedClock],
+) -> None:
+    uow, sauna, apartment, clock = setup
+
+    booking = CreateBooking(uow, clock, RULES).execute(sauna.id, apartment.id, START, END)
+
+    with pytest.raises(NotAllowedError):
+        CancelBooking(uow, clock).execute(booking.id, uuid4())
 
 
 def test_reject_cancellation_after_deadline(
@@ -227,7 +239,7 @@ def test_reject_cancellation_after_deadline(
     late_clock = FixedClock(START - timedelta(hours=1))
 
     with pytest.raises(RuleViolationError, match="cancelled at least"):
-        CancelBooking(uow, late_clock).execute(booking.id)
+        CancelBooking(uow, late_clock).execute(booking.id, apartment.id)
 
     with uow:
         assert uow.bookings.get(booking.id) is not None

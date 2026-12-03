@@ -18,3 +18,7 @@ class ConflictError(ApplicationError):
 
 class AlreadyExistsError(ConflictError):
     """A resource with the same unique value already exists."""
+
+
+class NotAllowedError(ApplicationError):
+    """The acting apartment may not change this resource."""

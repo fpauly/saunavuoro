@@ -1,11 +1,12 @@
 """Request and response models for /saunas."""
 
-from datetime import time
+from datetime import datetime, time
 from uuid import UUID
 
 from pydantic import BaseModel, Field
 
 from saunavuoro.domain.sauna import Sauna
+from saunavuoro.domain.schedule import ScheduledTurn, TurnStatus
 
 
 class SaunaIn(BaseModel):
@@ -62,3 +63,15 @@ class SaunaOut(SaunaIn):
             max_days_ahead=sauna.max_days_ahead,
             cancellation_deadline_hours=sauna.cancellation_deadline_hours,
         )
+
+
+class ScheduledTurnOut(BaseModel):
+    """One turn of a sauna's schedule."""
+
+    starts_at: datetime = Field(description="Start of the turn (Europe/Helsinki).")
+    status: TurnStatus = Field(description="free, weekly (fixed weekly turn) or booked (one-off).")
+    apartment_id: UUID | None = Field(default=None, description="Apartment that has the turn.")
+
+    @classmethod
+    def from_entity(cls, turn: ScheduledTurn) -> "ScheduledTurnOut":
+        return cls(starts_at=turn.starts_at, status=turn.status, apartment_id=turn.apartment_id)
