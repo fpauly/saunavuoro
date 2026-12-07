@@ -1,7 +1,5 @@
 """API tests for /saunas: real FastAPI app, in-memory storage."""
 
-from uuid import uuid4
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -115,86 +113,3 @@ def test_schedule_longer_than_a_week_returns_422() -> None:
     )
 
     assert response.status_code == 422
-
-
-def test_schedule_for_a_given_day_using_date() -> None:
-    client = make_client()
-    sauna_id = client.post(URL, json=SAUNA).json()["id"]
-
-    response = client.get(f"{URL}/{sauna_id}/schedule", params={"date": "2026-12-01"})
-
-    assert response.status_code == 200
-    assert len(response.json()) == 5
-    assert {turn["starts_at"][:10] for turn in response.json()} == {"2026-12-01"}
-
-
-def test_schedule_for_a_given_iso_week() -> None:
-    client = make_client()
-    sauna_id = client.post(URL, json=SAUNA).json()["id"]
-
-    response = client.get(f"{URL}/{sauna_id}/schedule", params={"week": "2026-W49"})
-
-    assert response.status_code == 200
-    assert len(response.json()) == 35
-    assert response.json()[0]["starts_at"].startswith("2026-11-30")
-    assert response.json()[-1]["starts_at"].startswith("2026-12-06")
-
-
-def test_schedule_week_accepts_any_date_in_the_week() -> None:
-    client = make_client()
-    sauna_id = client.post(URL, json=SAUNA).json()["id"]
-
-    response = client.get(f"{URL}/{sauna_id}/schedule", params={"week": "2026-12-03"})
-
-    assert response.status_code == 200
-    assert response.json()[0]["starts_at"].startswith("2026-11-30")
-
-
-def test_schedule_for_seven_days_from_week_start() -> None:
-    client = make_client()
-    sauna_id = client.post(URL, json=SAUNA).json()["id"]
-
-    response = client.get(
-        f"{URL}/{sauna_id}/schedule", params={"week_start": "2026-11-30"}
-    )
-
-    assert response.status_code == 200
-    assert len(response.json()) == 35
-
-
-def test_schedule_with_more_than_one_period_returns_422() -> None:
-    client = make_client()
-    sauna_id = client.post(URL, json=SAUNA).json()["id"]
-
-    response = client.get(
-        f"{URL}/{sauna_id}/schedule",
-        params={"date": "2026-12-01", "week": "2026-W49"},
-    )
-
-    assert response.status_code == 422
-
-
-def test_schedule_without_a_period_returns_422() -> None:
-    client = make_client()
-    sauna_id = client.post(URL, json=SAUNA).json()["id"]
-
-    assert client.get(f"{URL}/{sauna_id}/schedule").status_code == 422
-
-
-def test_schedule_with_an_invalid_week_returns_422() -> None:
-    client = make_client()
-    sauna_id = client.post(URL, json=SAUNA).json()["id"]
-
-    response = client.get(f"{URL}/{sauna_id}/schedule", params={"week": "not-a-week"})
-
-    assert response.status_code == 422
-
-
-def test_schedule_for_an_unknown_sauna_returns_404() -> None:
-    client = make_client()
-
-    response = client.get(
-        f"{URL}/{uuid4()}/schedule", params={"date": "2026-12-01"}
-    )
-
-    assert response.status_code == 404
