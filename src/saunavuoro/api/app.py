@@ -50,4 +50,6 @@ def create_app(
 
     for module in (apartments, residents, saunas, weekly_turns, bookings):
         app.include_router(module.router, prefix="/api/v1")
+
+    app.include_router(weekly_turns.apartment_router, prefix="/api/v1")
     return app

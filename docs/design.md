@@ -208,6 +208,10 @@ sequenceDiagram
 
 `GET /api/v1/saunas/{id}/schedule?start_date=2026-12-01&days=7` returns every turn of the sauna for one to seven days. Each turn is `free`, `weekly` or `booked`, with the apartment that has it (`domain/schedule.py`, `GetSaunaSchedule`).
 
+### Apartment weekly turn
+
+An administrator can manage an apartment's fixed turn through the apartment resource, without knowing the turn id: `GET`, `POST`, `PUT` and `DELETE /api/v1/apartments/{id}/weekly-turn`. `POST` assigns a turn and rejects a second one (`409`); `PUT` assigns a turn when the apartment has none and changes the existing turn otherwise. The flat `/api/v1/weekly-turns` endpoints remain available for listing turns and managing them by id. Both route sets use the same use cases and business rules (`application/use_cases/weekly_turns.py`).
+
 ### Time handling
 
 Booking times are compared and stored in UTC. Sauna opening hours, recurring weekly turns and calendar week boundaries are evaluated in the Europe/Helsinki time zone (`domain/local_time.py`).

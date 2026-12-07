@@ -9,9 +9,12 @@ from saunavuoro.application.errors import AlreadyExistsError, ConflictError, Not
 from saunavuoro.application.use_cases.weekly_turns import (
     AssignWeeklyTurn,
     ChangeWeeklyTurn,
+    GetApartmentWeeklyTurn,
     GetWeeklyTurn,
     ListWeeklyTurns,
+    RemoveApartmentWeeklyTurn,
     RemoveWeeklyTurn,
+    SetApartmentWeeklyTurn,
 )
 from saunavuoro.domain.apartment import Apartment
 from saunavuoro.domain.errors import RuleViolationError
@@ -143,3 +146,93 @@ def test_remove_deletes_the_turn(uow: InMemoryUnitOfWork, sauna: Sauna) -> None:
 def test_remove_unknown_turn_raises_not_found(uow: InMemoryUnitOfWork) -> None:
     with pytest.raises(NotFoundError):
         RemoveWeeklyTurn(uow).execute(uuid4())
+
+
+def test_get_apartment_turn(uow: InMemoryUnitOfWork, sauna: Sauna) -> None:
+    apartment = add_apartment(uow, "A 1")
+    turn = AssignWeeklyTurn(uow, CLOCK).execute(sauna.id, apartment.id, FRIDAY, time(18))
+
+    assert GetApartmentWeeklyTurn(uow).execute(apartment.id) == turn
+
+
+def test_get_apartment_turn_for_unknown_apartment_raises_not_found(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    with pytest.raises(NotFoundError, match="Apartment"):
+        GetApartmentWeeklyTurn(uow).execute(uuid4())
+
+
+def test_get_missing_apartment_turn_raises_not_found(
+    uow: InMemoryUnitOfWork, sauna: Sauna
+) -> None:
+    apartment = add_apartment(uow, "A 1")
+
+    with pytest.raises(NotFoundError, match="Weekly turn"):
+        GetApartmentWeeklyTurn(uow).execute(apartment.id)
+
+
+def test_set_assigns_a_turn_to_an_apartment(uow: InMemoryUnitOfWork, sauna: Sauna) -> None:
+    apartment = add_apartment(uow, "A 1")
+
+    turn = SetApartmentWeeklyTurn(uow, CLOCK).execute(
+        apartment.id, sauna.id, FRIDAY, time(18)
+    )
+
+    assert uow.weekly_turns.get_by_apartment(apartment.id) == turn
+    assert uow.committed
+
+
+def test_set_changes_the_apartments_existing_turn(uow: InMemoryUnitOfWork, sauna: Sauna) -> None:
+    apartment = add_apartment(uow, "A 1")
+    original = AssignWeeklyTurn(uow, CLOCK).execute(sauna.id, apartment.id, FRIDAY, time(18))
+
+    changed = SetApartmentWeeklyTurn(uow, CLOCK).execute(
+        apartment.id, sauna.id, SATURDAY, time(20)
+    )
+
+    assert changed.id == original.id
+    assert (changed.weekday, changed.start_time) == (SATURDAY, time(20))
+    assert uow.weekly_turns.get_by_apartment(apartment.id) == changed
+
+
+def test_set_for_unknown_apartment_raises_not_found(
+    uow: InMemoryUnitOfWork, sauna: Sauna
+) -> None:
+    with pytest.raises(NotFoundError, match="Apartment"):
+        SetApartmentWeeklyTurn(uow, CLOCK).execute(uuid4(), sauna.id, FRIDAY, time(18))
+
+
+def test_set_to_a_taken_slot_raises_conflict(uow: InMemoryUnitOfWork, sauna: Sauna) -> None:
+    first = add_apartment(uow, "A 1")
+    second = add_apartment(uow, "A 2")
+    AssignWeeklyTurn(uow, CLOCK).execute(sauna.id, first.id, FRIDAY, time(18))
+
+    with pytest.raises(ConflictError, match="Fridays at 18:00"):
+        SetApartmentWeeklyTurn(uow, CLOCK).execute(
+            second.id, sauna.id, FRIDAY, time(18)
+        )
+
+
+def test_remove_apartment_turn_deletes_the_turn(uow: InMemoryUnitOfWork, sauna: Sauna) -> None:
+    apartment = add_apartment(uow, "A 1")
+    turn = AssignWeeklyTurn(uow, CLOCK).execute(sauna.id, apartment.id, FRIDAY, time(18))
+
+    RemoveApartmentWeeklyTurn(uow).execute(apartment.id)
+
+    assert uow.weekly_turns.get(turn.id) is None
+
+
+def test_remove_apartment_without_turn_raises_not_found(
+    uow: InMemoryUnitOfWork, sauna: Sauna
+) -> None:
+    apartment = add_apartment(uow, "A 1")
+
+    with pytest.raises(NotFoundError, match="Weekly turn"):
+        RemoveApartmentWeeklyTurn(uow).execute(apartment.id)
+
+
+def test_remove_apartment_turn_for_unknown_apartment_raises_not_found(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    with pytest.raises(NotFoundError, match="Apartment"):
+        RemoveApartmentWeeklyTurn(uow).execute(uuid4())

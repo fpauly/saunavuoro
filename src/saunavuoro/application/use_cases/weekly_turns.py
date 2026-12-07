@@ -183,3 +183,87 @@ class RemoveWeeklyTurn:
 
             uow.weekly_turns.delete(turn_id)
             uow.commit()
+
+
+def _get_apartment_turn(uow: UnitOfWork, apartment_id: UUID) -> WeeklyTurn:
+    """Return the fixed turn of an apartment or raise NotFoundError."""
+    if uow.apartments.get(apartment_id) is None:
+        raise NotFoundError("Apartment", apartment_id)
+
+    turn = uow.weekly_turns.get_by_apartment(apartment_id)
+
+    if turn is None:
+        raise NotFoundError("Weekly turn", apartment_id)
+
+    return turn
+
+
+class GetApartmentWeeklyTurn:
+    """Read an apartment's fixed turn through the apartment resource."""
+
+    def __init__(self, uow: UnitOfWork) -> None:
+        self._uow = uow
+
+    def execute(self, apartment_id: UUID) -> WeeklyTurn:
+        with self._uow as uow:
+            return _get_apartment_turn(uow, apartment_id)
+
+
+class SetApartmentWeeklyTurn:
+    """Assign a fixed turn to an apartment, or change the turn it already has."""
+
+    def __init__(self, uow: UnitOfWork, clock: Clock) -> None:
+        self._uow = uow
+        self._clock = clock
+
+    def execute(
+        self,
+        apartment_id: UUID,
+        sauna_id: UUID,
+        weekday: int,
+        start_time: time,
+    ) -> WeeklyTurn:
+        now = self._clock.now()
+
+        with self._uow as uow:
+            if uow.apartments.get(apartment_id) is None:
+                raise NotFoundError("Apartment", apartment_id)
+
+            existing = uow.weekly_turns.get_by_apartment(apartment_id)
+
+            if existing is None:
+                turn = WeeklyTurn(
+                    sauna_id=sauna_id,
+                    apartment_id=apartment_id,
+                    weekday=weekday,
+                    start_time=start_time,
+                )
+                _check_turn_is_allowed(uow, turn, now)
+                uow.weekly_turns.add(turn)
+            else:
+                turn = WeeklyTurn(
+                    id=existing.id,
+                    sauna_id=sauna_id,
+                    apartment_id=apartment_id,
+                    weekday=weekday,
+                    start_time=start_time,
+                )
+                _check_turn_is_allowed(uow, turn, now)
+                uow.weekly_turns.update(turn)
+
+            uow.commit()
+
+        return turn
+
+
+class RemoveApartmentWeeklyTurn:
+    """Remove the fixed turn of an apartment."""
+
+    def __init__(self, uow: UnitOfWork) -> None:
+        self._uow = uow
+
+    def execute(self, apartment_id: UUID) -> None:
+        with self._uow as uow:
+            turn = _get_apartment_turn(uow, apartment_id)
+            uow.weekly_turns.delete(turn.id)
+            uow.commit()
