@@ -37,7 +37,7 @@ saunavuoro/
 │   ├── infrastructure/   # database models, repositories, config
 │   └── main.py           # composition root
 ├── migrations/           # Alembic migrations
-├── scripts/              # export_openapi.py
+├── scripts/              # utility scripts (OpenAPI export, demo seed)
 ├── tests/
 │   ├── unit/
 │   └── integration/
@@ -64,6 +64,17 @@ pip install -e ".[dev]"
 cp .env.example .env              # adjust DB_PORT / DATABASE_URL if port 5432 is taken
 docker compose up -d              # start PostgreSQL
 alembic upgrade head              # create the tables
+python scripts/seed.py            # optional: add demo data
+```
+
+## Seed Data
+
+`python scripts/seed.py` fills the database with demo saunas, apartments, residents, weekly fixed turns and upcoming one-off bookings. It uses the normal application use cases, so all booking rules are applied.
+
+The seed is idempotent: running it again keeps existing records and only adds missing ones. Use `DATABASE_URL` or `--database-url` to target another database:
+
+```bash
+python scripts/seed.py --database-url postgresql+psycopg://user:password@localhost:5432/saunavuoro
 ```
 
 ## Running the Application

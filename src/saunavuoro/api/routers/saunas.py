@@ -3,7 +3,7 @@
 The docstring of each endpoint is shown as its description in Swagger UI.
 """
 
-from datetime import date, timedelta
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
@@ -20,71 +20,8 @@ from saunavuoro.application.use_cases.saunas import (
     ListSaunas,
     UpdateSauna,
 )
-from saunavuoro.domain.errors import RuleViolationError
 
 router = APIRouter(prefix="/saunas", tags=["saunas"])
-
-
-def _week_start(value: str) -> date:
-    """Read an ISO week (2026-W49) or a date in the week and return its Monday."""
-    if "-W" in value.upper():
-        try:
-            year, week = value.upper().split("-W", 1)
-            return date.fromisocalendar(int(year), int(week), 1)
-        except ValueError as exc:
-            raise RuleViolationError(
-                "week must be an ISO week (YYYY-Www) or a date in the week."
-            ) from exc
-
-    try:
-        day = date.fromisoformat(value)
-    except ValueError as exc:
-        raise RuleViolationError(
-            "week must be an ISO week (YYYY-Www) or a date in the week."
-        ) from exc
-
-    return day - timedelta(days=day.weekday())
-
-
-def _schedule_period(
-    start_date: date | None,
-    schedule_date: date | None,
-    week_start: date | None,
-    week: str | None,
-    days: int | None,
-) -> tuple[date, int]:
-    """Turn the query parameters into the first day and length of the schedule."""
-    selectors = [
-        start_date is not None,
-        schedule_date is not None,
-        week_start is not None,
-        week is not None,
-    ]
-
-    if sum(selectors) != 1:
-        raise RuleViolationError(
-            "Give exactly one of start_date, date, week_start or week."
-        )
-
-    if schedule_date is not None:
-        if days not in (None, 1):
-            raise RuleViolationError("days cannot be used with date; a day is one day.")
-        return schedule_date, 1
-
-    if week_start is not None:
-        if days not in (None, 7):
-            raise RuleViolationError("days cannot be used with week_start; a week is seven days.")
-        return week_start, 7
-
-    if week is not None:
-        if days not in (None, 7):
-            raise RuleViolationError("days cannot be used with week; a week is seven days.")
-        return _week_start(week), 7
-
-    if start_date is None:
-        raise RuleViolationError("A start date is required.")
-
-    return start_date, days if days is not None else 1
 
 
 @router.post(
@@ -131,51 +68,16 @@ def get_sauna(sauna_id: UUID, uow: Uow) -> SaunaOut:
 def get_sauna_schedule(
     sauna_id: UUID,
     uow: Uow,
-    start_date: Annotated[
-        date | None,
-        Query(description="First day of a schedule of one to seven days."),
-    ] = None,
+    start_date: Annotated[date, Query(description="First day of the schedule.")],
     days: Annotated[
-        int | None,
-        Query(ge=1, le=7, description="Number of days: 1 for a day, 7 for a week."),
-    ] = None,
-    schedule_date: Annotated[
-        date | None,
-        Query(alias="date", description="Return the turns of this single day."),
-    ] = None,
-    week_start: Annotated[
-        date | None,
-        Query(description="Return the seven days starting on this date."),
-    ] = None,
-    week: Annotated[
-        str | None,
-        Query(
-            description=(
-                "Return a calendar week (Monday to Sunday) as an ISO week "
-                "(for example 2026-W49) or as any date in that week."
-            )
-        ),
-    ] = None,
+        int, Query(ge=1, le=7, description="Number of days: 1 for a day, 7 for a week.")
+    ] = 1,
 ) -> list[ScheduledTurnOut]:
-    """Return every turn of the sauna for a given day or week.
-
-    Select exactly one period:
-
-    * `date=2026-12-01` for one day
-    * `week=2026-W49` or `week=2026-12-01` for the Monday-Sunday week
-    * `week_start=2026-11-30` for seven days starting on that date
-    * `start_date=2026-12-01&days=7` for one to seven days
+    """Return every turn of the sauna from `start_date` for `days` days.
 
     Each turn is `free`, `weekly` or `booked`, with the apartment that has it.
     """
-    first_day, period_days = _schedule_period(
-        start_date,
-        schedule_date,
-        week_start,
-        week,
-        days,
-    )
-    turns = GetSaunaSchedule(uow).execute(sauna_id, first_day, period_days)
+    turns = GetSaunaSchedule(uow).execute(sauna_id, start_date, days)
     return [ScheduledTurnOut.from_entity(t) for t in turns]
 
 

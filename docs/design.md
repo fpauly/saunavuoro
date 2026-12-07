@@ -206,7 +206,7 @@ sequenceDiagram
 
 ### Sauna schedule
 
-`GET /api/v1/saunas/{id}/schedule` returns every turn of the sauna for a day or a week. An administrator selects the period with one of `date=2026-12-01` (one day), `week=2026-W49` or `week=2026-12-01` (the Monday–Sunday week), `week_start=2026-11-30` (seven days from that date), or `start_date=2026-12-01&days=7` (one to seven days). Each turn is `free`, `weekly` or `booked`, with the apartment that has it (`domain/schedule.py`, `GetSaunaSchedule`).
+`GET /api/v1/saunas/{id}/schedule?start_date=2026-12-01&days=7` returns every turn of the sauna for one to seven days. Each turn is `free`, `weekly` or `booked`, with the apartment that has it (`domain/schedule.py`, `GetSaunaSchedule`).
 
 ### Apartment weekly turn
 
