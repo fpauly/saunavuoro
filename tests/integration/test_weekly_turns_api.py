@@ -107,3 +107,92 @@ def test_unknown_sauna_returns_404() -> None:
     client = make_client()
     response = client.post(URL, json=turn(str(uuid4()), create_apartment(client, "A 1")))
     assert response.status_code == 404
+
+
+def apartment_turn(
+    sauna_id: str, weekday: int = 4, start: str = "18:00"
+) -> dict[str, object]:
+    return {"sauna_id": sauna_id, "weekday": weekday, "start_time": start}
+
+
+def test_apartment_weekly_turn_flow() -> None:
+    client = make_client()
+    sauna_id = create_sauna(client)
+    apartment_id = create_apartment(client, "A 1")
+    url = f"/api/v1/apartments/{apartment_id}/weekly-turn"
+
+    created = client.post(url, json=apartment_turn(sauna_id))
+    assert created.status_code == 201
+    turn_id = created.json()["id"]
+    assert created.json()["apartment_id"] == apartment_id
+    assert created.json()["start_time"] == "18:00:00"
+
+    fetched = client.get(url)
+    assert fetched.status_code == 200
+    assert fetched.json()["id"] == turn_id
+
+    changed = client.put(url, json=apartment_turn(sauna_id, 5, "20:00"))
+    assert changed.status_code == 200
+    assert changed.json()["id"] == turn_id
+    assert (changed.json()["weekday"], changed.json()["start_time"]) == (5, "20:00:00")
+
+    assert client.delete(url).status_code == 204
+    assert client.get(url).status_code == 404
+
+
+def test_apartment_turn_put_assigns_when_missing() -> None:
+    client = make_client()
+    sauna_id = create_sauna(client)
+    apartment_id = create_apartment(client, "A 1")
+    url = f"/api/v1/apartments/{apartment_id}/weekly-turn"
+
+    response = client.put(url, json=apartment_turn(sauna_id))
+
+    assert response.status_code == 200
+    assert response.json()["apartment_id"] == apartment_id
+
+
+def test_assigning_a_second_apartment_turn_returns_409() -> None:
+    client = make_client()
+    sauna_id = create_sauna(client)
+    apartment_id = create_apartment(client, "A 1")
+    url = f"/api/v1/apartments/{apartment_id}/weekly-turn"
+    client.post(url, json=apartment_turn(sauna_id))
+
+    response = client.post(url, json=apartment_turn(sauna_id, 5, "20:00"))
+
+    assert response.status_code == 409
+
+
+def test_apartment_turn_conflicting_with_another_apartment_returns_409() -> None:
+    client = make_client()
+    sauna_id = create_sauna(client)
+    first = create_apartment(client, "A 1")
+    second = create_apartment(client, "A 2")
+    client.post(f"/api/v1/apartments/{first}/weekly-turn", json=apartment_turn(sauna_id))
+
+    response = client.post(
+        f"/api/v1/apartments/{second}/weekly-turn", json=apartment_turn(sauna_id)
+    )
+
+    assert response.status_code == 409
+
+
+def test_apartment_turn_for_unknown_apartment_returns_404() -> None:
+    client = make_client()
+    sauna_id = create_sauna(client)
+    url = f"/api/v1/apartments/{uuid4()}/weekly-turn"
+
+    assert client.get(url).status_code == 404
+    assert client.post(url, json=apartment_turn(sauna_id)).status_code == 404
+    assert client.put(url, json=apartment_turn(sauna_id)).status_code == 404
+    assert client.delete(url).status_code == 404
+
+
+def test_removing_a_missing_apartment_turn_returns_404() -> None:
+    client = make_client()
+    apartment_id = create_apartment(client, "A 1")
+
+    response = client.delete(f"/api/v1/apartments/{apartment_id}/weekly-turn")
+
+    assert response.status_code == 404

@@ -9,16 +9,24 @@ from fastapi import APIRouter, status
 
 from saunavuoro.api.dependencies import CurrentClock, Uow
 from saunavuoro.api.schemas.errors import error_responses
-from saunavuoro.api.schemas.weekly_turns import WeeklyTurnIn, WeeklyTurnOut
+from saunavuoro.api.schemas.weekly_turns import (
+    ApartmentWeeklyTurnIn,
+    WeeklyTurnIn,
+    WeeklyTurnOut,
+)
 from saunavuoro.application.use_cases.weekly_turns import (
     AssignWeeklyTurn,
     ChangeWeeklyTurn,
+    GetApartmentWeeklyTurn,
     GetWeeklyTurn,
     ListWeeklyTurns,
+    RemoveApartmentWeeklyTurn,
     RemoveWeeklyTurn,
+    SetApartmentWeeklyTurn,
 )
 
 router = APIRouter(prefix="/weekly-turns", tags=["weekly-turns"])
+apartment_router = APIRouter(prefix="/apartments", tags=["weekly-turns"])
 
 
 @router.post(
@@ -104,3 +112,75 @@ def change_weekly_turn(
 def remove_weekly_turn(turn_id: UUID, uow: Uow) -> None:
     """Remove an apartment's weekly turn. The time becomes free for one-off bookings."""
     RemoveWeeklyTurn(uow).execute(turn_id)
+
+
+@apartment_router.get(
+    "/{apartment_id}/weekly-turn",
+    summary="Get an apartment's weekly turn",
+    responses=error_responses(404, 422),
+)
+def get_apartment_weekly_turn(apartment_id: UUID, uow: Uow) -> WeeklyTurnOut:
+    """Return the fixed turn of one apartment."""
+    return WeeklyTurnOut.from_entity(GetApartmentWeeklyTurn(uow).execute(apartment_id))
+
+
+@apartment_router.post(
+    "/{apartment_id}/weekly-turn",
+    status_code=status.HTTP_201_CREATED,
+    summary="Assign an apartment's weekly turn",
+    responses=error_responses(404, 409, 422),
+)
+def assign_apartment_weekly_turn(
+    apartment_id: UUID,
+    body: ApartmentWeeklyTurnIn,
+    uow: Uow,
+    clock: CurrentClock,
+) -> WeeklyTurnOut:
+    """Give an apartment a fixed turn in a sauna every week.
+
+    An apartment can have only one weekly turn, and a turn can belong to only one apartment.
+    The start time must be one of the sauna's turn start times.
+    """
+    turn = AssignWeeklyTurn(uow, clock).execute(
+        body.sauna_id,
+        apartment_id,
+        body.weekday,
+        body.start_time,
+    )
+    return WeeklyTurnOut.from_entity(turn)
+
+
+@apartment_router.put(
+    "/{apartment_id}/weekly-turn",
+    summary="Assign or change an apartment's weekly turn",
+    responses=error_responses(404, 409, 422),
+)
+def set_apartment_weekly_turn(
+    apartment_id: UUID,
+    body: ApartmentWeeklyTurnIn,
+    uow: Uow,
+    clock: CurrentClock,
+) -> WeeklyTurnOut:
+    """Assign a fixed turn to the apartment, or move its existing turn.
+
+    The apartment is identified by the URL, so its turn does not need to be known first.
+    The new turn may be on another day or time, or in another sauna.
+    """
+    turn = SetApartmentWeeklyTurn(uow, clock).execute(
+        apartment_id,
+        body.sauna_id,
+        body.weekday,
+        body.start_time,
+    )
+    return WeeklyTurnOut.from_entity(turn)
+
+
+@apartment_router.delete(
+    "/{apartment_id}/weekly-turn",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Remove an apartment's weekly turn",
+    responses=error_responses(404, 422),
+)
+def remove_apartment_weekly_turn(apartment_id: UUID, uow: Uow) -> None:
+    """Remove the apartment's fixed turn. The time becomes free for one-off bookings."""
+    RemoveApartmentWeeklyTurn(uow).execute(apartment_id)

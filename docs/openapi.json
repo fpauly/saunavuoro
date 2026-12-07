@@ -1585,6 +1585,281 @@
           }
         }
       }
+    },
+    "/api/v1/apartments/{apartment_id}/weekly-turn": {
+      "get": {
+        "tags": [
+          "weekly-turns"
+        ],
+        "summary": "Get an apartment's weekly turn",
+        "description": "Return the fixed turn of one apartment.",
+        "operationId": "get_apartment_weekly_turn_api_v1_apartments__apartment_id__weekly_turn_get",
+        "parameters": [
+          {
+            "name": "apartment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Apartment Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyTurnOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request data, or a business rule was broken.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    }
+                  ],
+                  "title": "Response 422 Get Apartment Weekly Turn Api V1 Apartments  Apartment Id  Weekly Turn Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "weekly-turns"
+        ],
+        "summary": "Assign an apartment's weekly turn",
+        "description": "Give an apartment a fixed turn in a sauna every week.\n\nAn apartment can have only one weekly turn, and a turn can belong to only one apartment.\nThe start time must be one of the sauna's turn start times.",
+        "operationId": "assign_apartment_weekly_turn_api_v1_apartments__apartment_id__weekly_turn_post",
+        "parameters": [
+          {
+            "name": "apartment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Apartment Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApartmentWeeklyTurnIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyTurnOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with existing data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request data, or a business rule was broken.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    }
+                  ],
+                  "title": "Response 422 Assign Apartment Weekly Turn Api V1 Apartments  Apartment Id  Weekly Turn Post"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "weekly-turns"
+        ],
+        "summary": "Assign or change an apartment's weekly turn",
+        "description": "Assign a fixed turn to the apartment, or move its existing turn.\n\nThe apartment is identified by the URL, so its turn does not need to be known first.\nThe new turn may be on another day or time, or in another sauna.",
+        "operationId": "set_apartment_weekly_turn_api_v1_apartments__apartment_id__weekly_turn_put",
+        "parameters": [
+          {
+            "name": "apartment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Apartment Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApartmentWeeklyTurnIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyTurnOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with existing data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request data, or a business rule was broken.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    }
+                  ],
+                  "title": "Response 422 Set Apartment Weekly Turn Api V1 Apartments  Apartment Id  Weekly Turn Put"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "weekly-turns"
+        ],
+        "summary": "Remove an apartment's weekly turn",
+        "description": "Remove the apartment's fixed turn. The time becomes free for one-off bookings.",
+        "operationId": "remove_apartment_weekly_turn_api_v1_apartments__apartment_id__weekly_turn_delete",
+        "parameters": [
+          {
+            "name": "apartment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Apartment Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request data, or a business rule was broken.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    }
+                  ],
+                  "title": "Response 422 Remove Apartment Weekly Turn Api V1 Apartments  Apartment Id  Weekly Turn Delete"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1667,6 +1942,43 @@
         ],
         "title": "ApartmentOut",
         "description": "An apartment in the building."
+      },
+      "ApartmentWeeklyTurnIn": {
+        "properties": {
+          "sauna_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sauna Id",
+            "description": "The sauna of the turn."
+          },
+          "weekday": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Weekday",
+            "description": "Day of the week: 0 = Monday, 1 = Tuesday, …, 6 = Sunday.",
+            "examples": [
+              4
+            ]
+          },
+          "start_time": {
+            "type": "string",
+            "format": "time",
+            "title": "Start Time",
+            "description": "Start time of the turn. Must be one of the sauna's turn start times.",
+            "examples": [
+              "18:00"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "sauna_id",
+          "weekday",
+          "start_time"
+        ],
+        "title": "ApartmentWeeklyTurnIn",
+        "description": "Data for assigning or changing a turn of the apartment in the URL."
       },
       "BookingIn": {
         "properties": {
@@ -2154,12 +2466,6 @@
             "title": "Sauna Id",
             "description": "The sauna of the turn."
           },
-          "apartment_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Apartment Id",
-            "description": "The apartment that has the turn."
-          },
           "weekday": {
             "type": "integer",
             "maximum": 6.0,
@@ -2178,14 +2484,20 @@
             "examples": [
               "18:00"
             ]
+          },
+          "apartment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Apartment Id",
+            "description": "The apartment that has the turn."
           }
         },
         "type": "object",
         "required": [
           "sauna_id",
-          "apartment_id",
           "weekday",
-          "start_time"
+          "start_time",
+          "apartment_id"
         ],
         "title": "WeeklyTurnIn",
         "description": "Data for assigning or changing an apartment's weekly turn."
@@ -2198,12 +2510,6 @@
             "title": "Sauna Id",
             "description": "The sauna of the turn."
           },
-          "apartment_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Apartment Id",
-            "description": "The apartment that has the turn."
-          },
           "weekday": {
             "type": "integer",
             "maximum": 6.0,
@@ -2223,6 +2529,12 @@
               "18:00"
             ]
           },
+          "apartment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Apartment Id",
+            "description": "The apartment that has the turn."
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -2233,9 +2545,9 @@
         "type": "object",
         "required": [
           "sauna_id",
-          "apartment_id",
           "weekday",
           "start_time",
+          "apartment_id",
           "id"
         ],
         "title": "WeeklyTurnOut",

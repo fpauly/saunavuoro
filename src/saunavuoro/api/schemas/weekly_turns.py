@@ -8,11 +8,10 @@ from pydantic import BaseModel, Field
 from saunavuoro.domain.weekly_turn import WeeklyTurn
 
 
-class WeeklyTurnIn(BaseModel):
-    """Data for assigning or changing an apartment's weekly turn."""
+class ApartmentWeeklyTurnIn(BaseModel):
+    """Data for assigning or changing a turn of the apartment in the URL."""
 
     sauna_id: UUID = Field(description="The sauna of the turn.")
-    apartment_id: UUID = Field(description="The apartment that has the turn.")
     weekday: int = Field(
         ge=0,
         le=6,
@@ -23,6 +22,12 @@ class WeeklyTurnIn(BaseModel):
         description="Start time of the turn. Must be one of the sauna's turn start times.",
         examples=["18:00"],
     )
+
+
+class WeeklyTurnIn(ApartmentWeeklyTurnIn):
+    """Data for assigning or changing an apartment's weekly turn."""
+
+    apartment_id: UUID = Field(description="The apartment that has the turn.")
 
 
 class WeeklyTurnOut(WeeklyTurnIn):
