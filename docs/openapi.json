@@ -870,7 +870,7 @@
           "saunas"
         ],
         "summary": "Get the schedule of a sauna",
-        "description": "Return every turn of the sauna from `start_date` for `days` days.\n\nEach turn is `free`, `weekly` or `booked`, with the apartment that has it.",
+        "description": "Return every turn of the sauna for a given day or week.\n\nSelect exactly one period:\n\n* `date=2026-12-01` for one day\n* `week=2026-W49` or `week=2026-12-01` for the Monday-Sunday week\n* `week_start=2026-11-30` for seven days starting on that date\n* `start_date=2026-12-01&days=7` for one to seven days\n\nEach turn is `free`, `weekly` or `booked`, with the apartment that has it.",
         "operationId": "get_sauna_schedule_api_v1_saunas__sauna_id__schedule_get",
         "parameters": [
           {
@@ -886,28 +886,97 @@
           {
             "name": "start_date",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
-              "type": "string",
-              "format": "date",
-              "description": "First day of the schedule.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day of a schedule of one to seven days.",
               "title": "Start Date"
             },
-            "description": "First day of the schedule."
+            "description": "First day of a schedule of one to seven days."
           },
           {
             "name": "days",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "integer",
-              "maximum": 7,
-              "minimum": 1,
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 7,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "description": "Number of days: 1 for a day, 7 for a week.",
-              "default": 1,
               "title": "Days"
             },
             "description": "Number of days: 1 for a day, 7 for a week."
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Return the turns of this single day.",
+              "title": "Date"
+            },
+            "description": "Return the turns of this single day."
+          },
+          {
+            "name": "week_start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Return the seven days starting on this date.",
+              "title": "Week Start"
+            },
+            "description": "Return the seven days starting on this date."
+          },
+          {
+            "name": "week",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Return a calendar week (Monday to Sunday) as an ISO week (for example 2026-W49) or as any date in that week.",
+              "title": "Week"
+            },
+            "description": "Return a calendar week (Monday to Sunday) as an ISO week (for example 2026-W49) or as any date in that week."
           }
         ],
         "responses": {
