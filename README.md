@@ -2,7 +2,7 @@
 
 A backend application for booking sauna turns in a Finnish apartment building, built for the Software Architecture course (autumn 2026).
 
-> **Status:** Early development. The architecture skeleton is in place, with administrator CRUD for apartments, residents and saunas implemented.
+> **Status:** Complete for the course presentation (14 December 2026). Administration of apartments, residents and saunas, weekly fixed turns, one-off bookings with business rules, and the sauna schedule are implemented and documented.
 
 ## Project Overview
 
@@ -134,6 +134,7 @@ mypy            # strict type checking
 - Architecture and design: `docs/design.md`
 - Architecture decisions: `docs/adr/`
 - Trade-off analysis: `docs/trade-offs.md`
+- Assessment criteria and where each is shown: [`docs/assessment.md`](docs/assessment.md)
 - AI usage: `docs/ai-usage.md`
 
 ## Assumptions
@@ -150,4 +151,7 @@ mypy            # strict type checking
 
 ## Team
 
-- Fan Yin
+- [fpauly](https://github.com/fpauly) (F. Y.)
+- [danylosh](https://github.com/danylosh) (D. S.)
+- [ronjaojala](https://github.com/ronjaojala) (R. O.)
+- [kiiaaas](https://github.com/kiiaaas) (K. S.)
