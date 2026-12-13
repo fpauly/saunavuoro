@@ -38,6 +38,7 @@ saunavuoro/
 │   └── main.py           # composition root
 ├── migrations/           # Alembic migrations
 ├── scripts/              # utility scripts (OpenAPI export, demo seed)
+├── demo-client/          # optional demo page for the presentation (not part of the backend)
 ├── tests/
 │   ├── unit/
 │   └── integration/
@@ -122,6 +123,16 @@ A copy of the specification is stored in `docs/openapi.json`. Update it after ch
 python scripts/export_openapi.py
 ```
 
+## Demo Client (optional)
+
+A small web page that uses the API, for the presentation. One command starts the database, migrations, seed data, the API and the page:
+
+```bash
+python demo-client/run.py   # http://localhost:8000/ (page), http://localhost:8000/docs (Swagger)
+```
+
+See [`demo-client/README.md`](demo-client/README.md).
+
 ## Running Tests
 
 ```bash
@@ -145,7 +156,7 @@ mypy            # strict type checking
 
 ## Limitations
 
-- Backend only; no frontend. Swagger UI is used for testing and demonstration.
+- Backend only. Swagger UI is used for testing and demonstration. `demo-client/` is a small optional page used in the presentation; it contains no business rules and is not part of the architecture.
 - No authentication or authorisation.
 - No payments or notifications.
 

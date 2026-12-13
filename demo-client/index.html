@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>SaunaVuoro — demo</title>
+<style>
+  :root {
+    --bg: #f6f1ea; --card: #fffdf9; --ink: #2b2118; --muted: #6f6253; --line: #e3d8ca;
+    --wood: #8a5a32; --wood-dark: #6b4424;
+    --free: #ffffff; --weekly: #f3e0c6; --weekly-stripe: #e3c69e; --booked: #e2e0dc; --booked-ink: #5a544c; --mine: #2f6b4f; --mine-ink: #fff; --mine-soft: #e2f0e7;
+    --err-bg: #fbe9e5; --err: #9b2c1d; --ok-bg: #e6f2ea; --ok: #23573e;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.45; }
+  header { background: var(--wood-dark); color: #fff; padding: 1rem 1.5rem; display: flex; gap: 1rem; align-items: baseline; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 1.35rem; letter-spacing: .01em; }
+  header p { margin: 0; opacity: .8; font-size: .9rem; }
+  header a { color: #fff; margin-left: auto; font-size: .9rem; }
+  main { max-width: 1200px; margin: 0 auto; padding: 1.25rem; display: grid; gap: 1.25rem; grid-template-columns: 1fr 320px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.1rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: end; }
+  label { display: grid; gap: .2rem; font-size: .8rem; color: var(--muted); font-weight: 600; }
+  select, button { font: inherit; }
+  select { padding: .45rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); min-width: 9rem; }
+  button { cursor: pointer; border-radius: 6px; border: 1px solid var(--wood); background: #fff; color: var(--wood-dark); padding: .45rem .8rem; }
+  button:hover { background: var(--weekly); }
+  button:focus-visible, select:focus-visible, .slot:focus-visible { outline: 3px solid #d08a3c; outline-offset: 2px; }
+  .weeknav { display: flex; gap: .4rem; align-items: center; margin-left: auto; }
+  .weeknav strong { min-width: 11rem; text-align: center; font-size: .95rem; }
+  .rules { font-size: .85rem; color: var(--muted); margin: .75rem 0 0; }
+  .grid { margin-top: 1rem; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .5rem; }
+  @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+  .day h3 { margin: 0 0 .35rem; font-size: .85rem; text-transform: capitalize; }
+  .day.today h3 { color: var(--wood); }
+  .slots { display: grid; gap: .3rem; }
+  .slot { border: 1px solid var(--line); border-radius: 6px; padding: .35rem .45rem; font-size: .8rem; text-align: left; background: var(--free); color: var(--ink); width: 100%; min-height: 2.6rem; }
+  .slot .t { font-weight: 700; display: block; }
+  .slot.free { border-style: dashed; }
+  .slot.free:hover { border-color: var(--wood); background: #fff7ee; }
+  .slot.weekly { background: repeating-linear-gradient(135deg, var(--weekly) 0 6px, var(--weekly-stripe) 6px 12px); border-left: 5px solid var(--wood); }
+  .slot.booked { background: var(--booked); color: var(--booked-ink); border-color: #cfcac2; }
+  .slot.mine { background: var(--mine); color: var(--mine-ink); border-color: var(--mine); }
+  .slot.mine-weekly { background: var(--mine-soft); color: var(--mine); border: 2px solid var(--mine); }
+  .slot.past { opacity: .6; }
+  .slot.free.past { opacity: .4; }
+  .slot[disabled] { cursor: default; }
+  .legend { display: flex; flex-wrap: wrap; gap: .8rem; font-size: .78rem; color: var(--muted); margin-top: .9rem; }
+  .legend span::before { content: ""; display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; margin-right: .3rem; vertical-align: -1px; border: 1px solid var(--line); }
+  .legend .l-free::before { background: #fff; border-style: dashed; }
+  .legend .l-weekly::before { background: repeating-linear-gradient(135deg, var(--weekly) 0 3px, var(--weekly-stripe) 3px 6px); border-left: 3px solid var(--wood); }
+  .legend .l-booked::before { background: var(--booked); border-color: #cfcac2; }
+  .legend .l-mine::before { background: var(--mine); border-color: var(--mine); }
+  .legend .l-mineweekly::before { background: var(--mine-soft); border: 2px solid var(--mine); }
+  aside h2 { font-size: 1rem; margin: 0 0 .6rem; }
+  aside ul { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .4rem; }
+  aside li { display: flex; justify-content: space-between; gap: .5rem; align-items: center; font-size: .88rem; border-bottom: 1px solid var(--line); padding-bottom: .4rem; }
+  aside .empty { color: var(--muted); font-size: .88rem; }
+  .msg { border-radius: 8px; padding: .65rem .8rem; font-size: .88rem; margin-bottom: 1rem; }
+  .msg.err { background: var(--err-bg); color: var(--err); }
+  .msg.ok { background: var(--ok-bg); color: var(--ok); }
+  .msg code { font-size: .8rem; opacity: .8; }
+  .small { font-size: .78rem; color: var(--muted); }
+  dialog { border: 1px solid var(--line); border-radius: 10px; padding: 1.2rem; max-width: 22rem; background: var(--card); color: var(--ink); }
+  dialog::backdrop { background: rgba(43,33,24,.35); }
+  dialog menu { display: flex; gap: .5rem; justify-content: flex-end; padding: 0; margin: 1rem 0 0; }
+  .primary { background: var(--wood); color: #fff; }
+  .primary:hover { background: var(--wood-dark); }
+  .side { display: grid; gap: 1.25rem; align-content: start; }
+  .src { font-size: .78rem; color: var(--muted); margin: .4rem 0 0; display: flex; flex-wrap: wrap; gap: .2rem .6rem; }
+  .src a, .log a { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--wood-dark); }
+  .log { list-style: none; padding: 0; margin: .6rem 0 0; display: grid; gap: .35rem; max-height: 24rem; overflow: auto; }
+  .log li { display: grid; grid-template-columns: 3.7rem minmax(0, 1fr) auto; gap: .2rem .45rem; align-items: baseline; font-size: .8rem; border-bottom: 1px solid var(--line); padding-bottom: .35rem; }
+  .log a { overflow-wrap: anywhere; }
+  .log .new { animation: flash 1.2s ease-out; }
+  @keyframes flash { from { background: #fff1dc; } to { background: transparent; } }
+  @media (prefers-reduced-motion: reduce) { .log .new { animation: none; } }
+  .verb { font: 700 .7rem/1.5 ui-monospace, Menlo, Consolas, monospace; border-radius: 4px; text-align: center; }
+  .verb.GET { background: #e6edf5; color: #1d4a7a; } .verb.POST { background: #e3f0e8; color: #1e5238; }
+  .verb.PUT { background: #f6ecd9; color: #6b4424; } .verb.DELETE { background: #fbe6e1; color: #8f2a1c; }
+  .code { font-weight: 700; } .code.bad { color: var(--err); } .code.good { color: var(--ok); }
+  .log .detail { grid-column: 2 / -1; color: var(--err); }
+  .daytabs { display: none; }
+  @media (max-width: 700px) {
+    header { padding: .8rem 1rem; gap: .2rem .8rem; } header a { margin-left: 0; }
+    main { padding: .75rem; gap: .75rem; }
+    .side { gap: .75rem; }
+    .controls { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+    select { min-width: 0; width: 100%; min-height: 44px; }
+    .weeknav { grid-column: 1 / -1; margin-left: 0; }
+    .weeknav strong { min-width: 0; flex: 1; font-size: .9rem; }
+    .weeknav button { min-height: 44px; min-width: 44px; }
+    .daytabs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .25rem; margin-top: .9rem; }
+    .daytabs button { padding: .3rem 0; min-height: 50px; font-size: .72rem; line-height: 1.25; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .daytabs button b { font-size: .95rem; }
+    .daytabs button[aria-pressed="true"] { background: var(--wood-dark); color: #fff; border-color: var(--wood-dark); }
+    .daytabs button.today:not([aria-pressed="true"]) { border-width: 2px; }
+    .day { display: none; } .day.sel { display: block; }
+    .day h3 { font-size: 1rem; }
+    .slots { grid-template-columns: 1fr 1fr; gap: .4rem; }
+    .slot { min-height: 3.2rem; font-size: .85rem; }
+    .legend { gap: .4rem .8rem; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>SaunaVuoro</h1>
+  <p>Sauna turn booking — demo client for the REST API</p>
+  <a href="/docs">API docs (Swagger) →</a>
+</header>
+
+<main>
+  <section class="card" aria-labelledby="sched-h">
+    <h2 id="sched-h" style="margin:0 0 .8rem;font-size:1.05rem">Weekly schedule</h2>
+    <div class="controls">
+      <label>I am apartment
+        <select id="apartment"></select>
+      </label>
+      <label>Sauna
+        <select id="sauna"></select>
+      </label>
+      <div class="weeknav">
+        <button id="prev" aria-label="Previous week">←</button>
+        <strong id="weeklabel"></strong>
+        <button id="next" aria-label="Next week">→</button>
+        <button id="today">This week</button>
+      </div>
+    </div>
+    <p class="rules" id="rules"></p>
+    <p class="src">Data from
+      <a id="src-saunas" target="_blank" rel="noopener">GET /api/v1/saunas</a>
+      <a id="src-schedule" target="_blank" rel="noopener">GET /api/v1/saunas/{id}/schedule</a>
+    </p>
+    <div id="msg" role="status" aria-live="polite"></div>
+    <div class="daytabs" id="daytabs" aria-label="Day"></div>
+    <div class="grid" id="grid"></div>
+    <div class="legend">
+      <span class="l-free">Free — click to book</span>
+      <span class="l-weekly">↻ Weekly fixed turn of another apartment</span>
+      <span class="l-booked">Booked by another apartment</span>
+      <span class="l-mine">Your booking — click to cancel</span>
+      <span class="l-mineweekly">↻ Your weekly turn</span>
+    </div>
+  </section>
+
+  <div class="side">
+  <aside class="card" aria-labelledby="mine-h">
+    <h2 id="mine-h">My apartment</h2>
+    <div class="small" style="margin-bottom:.4rem">Weekly turn</div>
+    <ul id="myweekly"></ul>
+    <div class="small" style="margin-bottom:.4rem">One-off bookings</div>
+    <ul id="mybookings"></ul>
+    <div class="small" style="margin-bottom:.4rem">Residents</div>
+    <ul id="residents"></ul>
+    <p class="src">Data from
+      <a id="src-mybookings" target="_blank" rel="noopener">GET /api/v1/apartments/{id}/bookings</a>
+      <a id="src-weekly" target="_blank" rel="noopener">GET /api/v1/weekly-turns</a>
+      <a id="src-residents" target="_blank" rel="noopener">GET /api/v1/residents</a>
+    </p>
+    <p class="small">Demo only: there is no login, so you can act as any apartment. All rules are enforced by the backend; error messages come straight from the API.</p>
+  </aside>
+
+  <section class="card" aria-labelledby="log-h">
+    <h2 id="log-h" style="margin:0;font-size:1rem">API calls from this page</h2>
+    <p class="small" style="margin:.3rem 0 0">Every request this page sends, newest first. Click one to open that endpoint in Swagger.</p>
+    <label style="display:flex;flex-direction:row;gap:.45rem;align-items:center;margin-top:.6rem;font-size:.85rem;color:var(--ink);font-weight:500;min-height:32px">
+      <input type="checkbox" id="writes-only" style="width:18px;height:18px;margin:0"> Only changes (POST, PUT, DELETE)
+    </label>
+    <ol class="log" id="log" aria-live="polite"></ol>
+  </section>
+  </div>
+</main>
+
+<dialog id="confirm">
+  <p id="confirm-text"></p>
+  <menu>
+    <button id="confirm-no" type="button">Back</button>
+    <button id="confirm-yes" type="button" class="primary">OK</button>
+  </menu>
+</dialog>
+
+<script>
+const API = "/api/v1";
+const TZ = "Europe/Helsinki";
+const WEEKDAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const $ = (id) => document.getElementById(id);
+const state = { apartments: [], saunas: [], apartmentId: null, saunaId: null, monday: null, day: 0 };
+const ops = [];   // from /openapi.json: { method, re, tag, id }
+const calls = []; // request log shown on the page
+
+const fmtTime = new Intl.DateTimeFormat("fi-FI", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+const fmtDay = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, weekday: "short", day: "numeric", month: "numeric" });
+const fmtFull = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+// Helsinki calendar date (YYYY-MM-DD) for a Date
+function helsinkiDate(d) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+function addDays(iso, n) {
+  const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+function mondayOf(iso) {
+  const d = new Date(iso + "T12:00:00Z"); const wd = (d.getUTCDay() + 6) % 7;
+  return addDays(iso, -wd);
+}
+
+// Map a request to its Swagger operation, using the API's own OpenAPI spec.
+async function loadOps() {
+  try {
+    const spec = await (await fetch("/openapi.json")).json();
+    for (const [path, item] of Object.entries(spec.paths)) {
+      const re = new RegExp("^" + path.replace(/\{[^}]+\}/g, "[^/?]+") + "(\\?.*)?$");
+      for (const [method, op] of Object.entries(item)) ops.push({ method: method.toUpperCase(), re, tag: (op.tags || ["default"])[0], id: op.operationId });
+    }
+  } catch { /* links fall back to /docs */ }
+}
+function docsLink(method, url) {
+  const op = ops.find((o) => o.method === method && o.re.test(url));
+  return op ? `/docs#/${op.tag}/${op.id}` : "/docs";
+}
+
+function logCall(entry) {
+  calls.unshift(entry); calls.length = Math.min(calls.length, 30);
+  renderLog(true);
+}
+const shortIds = (u) => u.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, (m) => m.slice(0, 4) + "…");
+function renderLog(fresh) {
+  const ol = $("log"); ol.innerHTML = "";
+  const writesOnly = $("writes-only").checked;
+  calls.filter((c) => !writesOnly || c.method !== "GET").forEach((c, i) => {
+    const li = document.createElement("li"); if (i === 0 && fresh) li.className = "new";
+    const v = document.createElement("span"); v.className = "verb " + c.method; v.textContent = c.method;
+    const a = document.createElement("a"); a.href = docsLink(c.method, c.url); a.target = "_blank"; a.rel = "noopener"; a.textContent = shortIds(c.url); a.title = c.url;
+    const code = document.createElement("span"); code.className = "code " + (c.status >= 400 || !c.status ? "bad" : "good");
+    code.textContent = c.status ? `${c.status} · ${c.ms} ms` : "network error";
+    li.append(v, a, code);
+    if (c.detail) { const d = document.createElement("span"); d.className = "detail"; d.textContent = c.detail; li.appendChild(d); }
+    ol.appendChild(li);
+  });
+}
+
+async function api(path, opts = {}) {
+  const method = (opts.method || "GET").toUpperCase();
+  const url = API + path, t0 = performance.now();
+  let res;
+  try { res = await fetch(url, { headers: { "content-type": "application/json" }, ...opts }); }
+  catch (e) { logCall({ method, url, status: 0, ms: 0 }); throw e; }
+  const ms = Math.round(performance.now() - t0);
+  if (res.status === 204) { logCall({ method, url, status: 204, ms }); return null; }
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    let detail = body && body.detail;
+    if (Array.isArray(detail)) detail = detail.map((e) => e.msg).join("; ");
+    logCall({ method, url, status: res.status, ms, detail: detail || res.statusText });
+    const err = new Error(detail || res.statusText); err.status = res.status; err.call = `${method} ${url}`; throw err;
+  }
+  logCall({ method, url, status: res.status, ms });
+  return body;
+}
+
+function showMsg(kind, text, status, call) {
+  $("msg").innerHTML = "";
+  if (!text) return;
+  const div = document.createElement("div");
+  div.className = "msg " + kind;
+  div.textContent = text;
+  if (status) { const c = document.createElement("code"); c.textContent = `  HTTP ${status}${call ? " from " + call : ""}`; div.appendChild(c); }
+  $("msg").appendChild(div);
+}
+
+function aptNumber(id) { return (state.apartments.find((a) => a.id === id) || {}).number || "?"; }
+function sauna() { return state.saunas.find((s) => s.id === state.saunaId); }
+
+function confirmBox(text) {
+  return new Promise((resolve) => {
+    const dlg = $("confirm"); $("confirm-text").textContent = text;
+    const done = (v) => { dlg.close(); $("confirm-yes").onclick = $("confirm-no").onclick = null; resolve(v); };
+    $("confirm-yes").onclick = () => done(true); $("confirm-no").onclick = () => done(false);
+    dlg.oncancel = () => done(false);
+    dlg.showModal(); $("confirm-yes").focus();
+  });
+}
+
+async function renderSchedule() {
+  const s = sauna(); if (!s) return;
+  $("weeklabel").textContent = `${fmtDay.format(new Date(state.monday + "T12:00:00Z"))} – ${fmtDay.format(new Date(addDays(state.monday, 6) + "T12:00:00Z"))}`;
+  $("rules").textContent = `Open ${s.opens_at.slice(0,5)}–${s.closes_at.slice(0,5)}, turns of ${s.turn_length_minutes} min. `
+    + `Max ${s.max_extra_bookings_per_week} extra booking(s) per week, up to ${s.max_days_ahead} days ahead, `
+    + `cancel at least ${s.cancellation_deadline_hours} h before.`;
+  const turns = await api(`/saunas/${s.id}/schedule?start_date=${state.monday}&days=7`);
+  const myBookings = await api(`/apartments/${state.apartmentId}/bookings`);
+  const mineByStart = new Map(myBookings.bookings.filter((b) => b.sauna_id === s.id).map((b) => [new Date(b.starts_at).getTime(), b]));
+  const today = helsinkiDate(new Date());
+  const now = Date.now();
+  const grid = $("grid"); grid.innerHTML = "";
+  const tabs = $("daytabs"); tabs.innerHTML = "";
+  for (let i = 0; i < 7; i++) {
+    const date = addDays(state.monday, i);
+    const tab = document.createElement("button"); tab.type = "button";
+    const dt = new Date(date + "T12:00:00Z");
+    tab.innerHTML = `<span>${WEEKDAYS[i].slice(0, 2)}</span><b>${dt.getUTCDate()}</b>`;
+    tab.setAttribute("aria-pressed", String(i === state.day));
+    tab.setAttribute("aria-label", fmtDay.format(dt));
+    if (date === today) tab.classList.add("today");
+    tab.onclick = () => { state.day = i; renderSchedule().catch((e) => showMsg("err", e.message, e.status, e.call)); };
+    tabs.appendChild(tab);
+    const day = document.createElement("div");
+    day.className = "day" + (date === today ? " today" : "") + (i === state.day ? " sel" : "");
+    const h = document.createElement("h3"); h.textContent = fmtDay.format(new Date(date + "T12:00:00Z")); day.appendChild(h);
+    const list = document.createElement("div"); list.className = "slots";
+    for (const t of turns.filter((t) => helsinkiDate(new Date(t.starts_at)) === date)) {
+      const start = new Date(t.starts_at);
+      const btn = document.createElement("button"); btn.className = "slot";
+      const mine = t.apartment_id === state.apartmentId;
+      const past = start.getTime() < now;
+      const time = document.createElement("span"); time.className = "t"; time.textContent = fmtTime.format(start);
+      const who = document.createElement("span");
+      if (t.status === "free") { btn.classList.add("free"); who.textContent = past ? "" : "Free"; }
+      else if (t.status === "weekly") { btn.classList.add(mine ? "mine-weekly" : "weekly"); who.textContent = mine ? "↻ Yours" : `↻ ${aptNumber(t.apartment_id)}`; who.dataset.sr = mine ? "your weekly turn" : `weekly turn of ${aptNumber(t.apartment_id)}`; }
+      else { btn.classList.add(mine ? "mine" : "booked"); who.textContent = `Booked · ${aptNumber(t.apartment_id)}`; }
+      if (past) btn.classList.add("past");
+      btn.append(time, who);
+      const booking = mineByStart.get(start.getTime());
+      if (t.status === "free" && !past) btn.onclick = () => book(t.starts_at);
+      else if (t.status === "booked" && mine && booking && !past) btn.onclick = () => cancel(booking);
+      else btn.disabled = true;
+      btn.setAttribute("aria-label", `${fmtFull.format(start)}: ${who.dataset.sr || who.textContent || "past"}`);
+      list.appendChild(btn);
+    }
+    day.appendChild(list); grid.appendChild(day);
+  }
+}
+
+async function renderMine() {
+  const [data, weekly, residents] = await Promise.all([
+    api(`/apartments/${state.apartmentId}/bookings`),
+    api(`/weekly-turns?apartment_id=${state.apartmentId}`),
+    api(`/residents?apartment_id=${state.apartmentId}`),
+  ]);
+  const saunaName = (id) => (state.saunas.find((s) => s.id === id) || {}).name || "?";
+  const fill = (el, items, render) => {
+    el.innerHTML = "";
+    if (!items.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = "None"; el.appendChild(li); return; }
+    items.forEach((x) => el.appendChild(render(x)));
+  };
+  fill($("myweekly"), weekly, (w) => { const li = document.createElement("li"); li.textContent = `${WEEKDAYS[w.weekday]} ${w.start_time.slice(0,5)} · ${saunaName(w.sauna_id)}`; return li; });
+  fill($("mybookings"), data.bookings.slice().sort((a, b) => a.starts_at.localeCompare(b.starts_at)), (b) => {
+    const li = document.createElement("li");
+    const span = document.createElement("span"); span.textContent = `${fmtFull.format(new Date(b.starts_at))} · ${saunaName(b.sauna_id)}`;
+    const x = document.createElement("button"); x.textContent = "Cancel"; x.onclick = () => cancel(b);
+    li.append(span, x); return li;
+  });
+  fill($("residents"), residents, (r) => { const li = document.createElement("li"); li.textContent = r.name; return li; });
+}
+
+async function refresh() {
+  try { await Promise.all([renderSchedule(), renderMine()]); }
+  catch (e) { showMsg("err", e.message, e.status, e.call); }
+}
+
+async function book(startsAt) {
+  const s = sauna();
+  const start = new Date(startsAt);
+  if (!(await confirmBox(`Book ${s.name}, ${fmtFull.format(start)} for apartment ${aptNumber(state.apartmentId)}?`))) return;
+  const ends = new Date(start.getTime() + s.turn_length_minutes * 60000).toISOString();
+  try {
+    await api("/bookings", { method: "POST", body: JSON.stringify({ sauna_id: s.id, apartment_id: state.apartmentId, starts_at: startsAt, ends_at: ends }) });
+    showMsg("ok", `Booked ${fmtFull.format(start)}.`);
+  } catch (e) { showMsg("err", e.message, e.status, e.call); }
+  refresh();
+}
+
+async function cancel(b) {
+  if (!(await confirmBox(`Cancel the booking on ${fmtFull.format(new Date(b.starts_at))}?`))) return;
+  try {
+    await api(`/bookings/${b.id}?apartment_id=${state.apartmentId}`, { method: "DELETE" });
+    showMsg("ok", "Booking cancelled.");
+  } catch (e) { showMsg("err", e.message, e.status, e.call); }
+  refresh();
+}
+
+function todayIndex() { const t = helsinkiDate(new Date()); return Math.round((Date.parse(t) - Date.parse(mondayOf(t))) / 86400000); }
+
+function setSourceLinks() {
+  const a = state.apartmentId || "x", s = state.saunaId || "x";
+  const set = (id, method, url) => { $(id).href = docsLink(method, url); };
+  set("src-saunas", "GET", "/api/v1/saunas");
+  set("src-schedule", "GET", `/api/v1/saunas/${s}/schedule`);
+  set("src-mybookings", "GET", `/api/v1/apartments/${a}/bookings`);
+  set("src-weekly", "GET", "/api/v1/weekly-turns");
+  set("src-residents", "GET", "/api/v1/residents");
+}
+
+async function init() {
+  await loadOps();
+  setSourceLinks();
+  $("writes-only").onchange = () => renderLog(false);
+  try {
+    [state.apartments, state.saunas] = await Promise.all([api("/apartments"), api("/saunas")]);
+  } catch (e) { showMsg("err", "Could not load data: " + e.message, e.status); return; }
+  state.apartments.sort((a, b) => a.number.localeCompare(b.number, "fi"));
+  const fillSel = (sel, items, label) => { sel.innerHTML = ""; items.forEach((x) => { const o = document.createElement("option"); o.value = x.id; o.textContent = label(x); sel.appendChild(o); }); };
+  fillSel($("apartment"), state.apartments, (a) => a.number);
+  fillSel($("sauna"), state.saunas, (s) => s.name);
+  state.apartmentId = state.apartments[0] && state.apartments[0].id;
+  state.saunaId = state.saunas[0] && state.saunas[0].id;
+  state.monday = mondayOf(helsinkiDate(new Date()));
+  state.day = todayIndex();
+  $("apartment").onchange = (e) => { state.apartmentId = e.target.value; showMsg(); refresh(); };
+  $("sauna").onchange = (e) => { state.saunaId = e.target.value; showMsg(); refresh(); };
+  $("prev").onclick = () => { state.monday = addDays(state.monday, -7); state.day = 0; showMsg(); refresh(); };
+  $("next").onclick = () => { state.monday = addDays(state.monday, 7); state.day = 0; showMsg(); refresh(); };
+  $("today").onclick = () => { state.monday = mondayOf(helsinkiDate(new Date())); state.day = todayIndex(); showMsg(); refresh(); };
+  if (!state.apartmentId || !state.saunaId) { showMsg("err", "No apartments or saunas in the database yet — add them in Swagger first."); return; }
+  refresh();
+}
+init();
+</script>
+</body>
+</html>
