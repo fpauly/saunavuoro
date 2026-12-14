@@ -13,6 +13,26 @@ Checked on 2026-12-12 against `main` (`99bb95b`): `pytest` 164 passed (114 unit,
 | [E. Documentation and trade-off analysis](#e-documentation-and-trade-off-analysis) | 9 |
 | [F. Testing and QA](#f-testing-and-qa) | 3 |
 
+**Find by topic**
+
+| Topic | Section |
+| --- | --- |
+| Clean Architecture layers, project structure | [A1](#a1-the-architecture-follows-the-dependency-rule-2-p), [A2](#a2-the-project-structure-reflects-clean-architecture-2-p) |
+| Dependency rule (and the test that enforces it) | [A1](#a1-the-architecture-follows-the-dependency-rule-2-p) |
+| Use cases, validation, error handling | [A3](#a3-the-application-layer-contains-use-cases-services-validation-and-error-handling-2-p) |
+| SOLID principles | [B1](#b1-at-least-two-solid-principles-2-p) |
+| Dependency Injection, composition root | [B2](#b2-dependency-injection-decouples-components-1-p) |
+| Adding a new business rule, extensibility | [B3](#b3-maintainability-and-extension-with-minimal-impact-3-p) |
+| Static typing (mypy strict) | [B4](#b4-static-typing-is-applied-consistently-2-p) |
+| Domain model, entities, value objects | [C2](#c2-the-domain-layer-contains-entities-values--1-p) |
+| REST API design, status codes | [D1](#d1-restful-api-best-practices-2-p) |
+| Swagger / OpenAPI | [D2](#d2-interactive-swagger--openapi-documentation-2-p) |
+| Diagrams | [E1](#e1-layer-component-diagram--two-other-architectural-diagrams-3-p) |
+| Architecture Decision Records (ADRs) | [E2](#e2-main-architectural-decisions-are-documented-and-justified-3-p) |
+| Trade-offs and alternatives | [E3](#e3-alternatives-and-trade-offs-are-discussed-1-p) |
+| Benefits and drawbacks of Clean Architecture | [E4](#e4-benefits-and-drawbacks-of-clean-architecture-2-p) |
+| Tests | [F1](#f1-unit-and-integration-tests-1-p), [F2](#f2-testing-follows-clean-architecture-2-p) |
+
 ---
 
 ## A. Clean architecture
