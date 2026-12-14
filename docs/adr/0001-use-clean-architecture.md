@@ -23,4 +23,4 @@ We split the code into four layers – `domain`, `application`, `api` and `infra
 
 - **Positive:** Domain and use case tests run in milliseconds with in-memory repositories. Adding a feature follows a fixed recipe (see `docs/design.md`), which helps four people work in parallel.
 - **Negative:** Every feature needs code in several layers, and data is converted twice. For a simple CRUD resource such as `Apartment` this is more work than a plain FastAPI app.
-- **Follow-up:** The dependency rule is not yet checked automatically; a tool such as `import-linter` could be added later.
+- **Follow-up (done):** The dependency rule is now checked automatically by `tests/unit/test_dependency_rule.py`, which parses the imports of every layer and fails on a forbidden one (instead of an external tool such as `import-linter`).
